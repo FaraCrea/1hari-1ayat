@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Widgets 1 Hari 1 Ayat &amp; Hadis</string>
+    <string name="widget_desc">Satu ayat atau hadis sahih yang berganti otomatis.</string>
+    <string name="notif_channel">Layanan widget</string>
+    <string name="notif_text">Widgets 1 Hari 1 Ayat &amp; Hadis aktif</string>
+    <string name="daily_channel">Pengingat harian</string>
+</resources>

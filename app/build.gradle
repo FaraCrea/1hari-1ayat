@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+def ksProps = new Properties()
+def ksFile = rootProject.file('../WidgetAyat_KEYSTORE/keystore.properties')
+if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
+
+android {
+    namespace 'id.faracreative.widgetayat'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'id.faracreative.widgetayat'
+        minSdk 26
+        targetSdk 34
+        versionCode 6
+        versionName '3.3'
+    }
+
+    signingConfigs {
+        release {
+            // Kunci rilis permanen di luar repo (D:\Claude\WidgetAyat_KEYSTORE). Tanpa berkas itu, jatuh ke kunci debug.
+            if (ksFile.exists()) {
+                storeFile file(ksProps['storeFile'])
+                storePassword ksProps['storePassword']
+                keyAlias ksProps['keyAlias']
+                keyPassword ksProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig ksFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Hanya untuk uji JVM (tidak masuk APK).
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20231013'
+}

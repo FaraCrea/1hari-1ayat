@@ -1,0 +1,6 @@
+Versi 3.1.
+
+- Layar penuh: tombol Sembunyikan berubah menjadi Tampilkan pada kutipan yang sudah disembunyikan; sumber (QS. ...) dirapatkan ke terjemah.
+- Pratinjau di pengaturan menempel di atas (sticky) sehingga perubahan langsung terlihat; sama di pengaturan per widget.
+- Bagikan gambar: pratinjau bisa dibuka-tutup, gambar lebih tajam (dithering, grain lebih halus, teks lebih tegas, disimpan PNG).
+- Tentang: tautan Instagram dan Threads @walau.hanya1ayat; lisensi huruf dipindah ke bagian bawah dengan keterangan; tautan repositori tidak lagi ditampilkan.

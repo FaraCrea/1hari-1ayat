@@ -1,0 +1,9 @@
+Versi 3.0, rombakan besar.
+
+- Pustaka baru: ayat (terjemah Kemenag + teks Arab + Latin) dan hadis sahih utuh dengan teks Arab, penjelasan, dan dasar verifikasi. Setiap hadis dicocokkan ke korpus teks Arab independen.
+- Renungan singkat di bawah setiap ayat/hadis (catatan penulis, bukan bagian dalil).
+- Widget: ukuran huruf tetap, 5 pilihan huruf, tema gelap/terang, transparansi 0-100%, tampil/sembunyi label dan sumber, aksi ketuk, pengaturan per widget.
+- Favorit, sembunyikan kutipan, filter tema, putaran acak tanpa ulang, kutipan sesuai waktu dan hari (Jumat, Senin-Kamis, Ramadan, Zulhijah), mode tenang malam.
+- Bagikan sebagai teks atau gambar 4:5 dengan 4 latar. Pengingat harian opsional. Ekspor/impor cadangan.
+- Pembaruan otomatis dari GitHub dengan verifikasi sha256.
+- Aplikasi ini ditandatangani dengan kunci rilis baru: pasang ulang sekali (hapus versi lama) bila pembaruan di tempat ditolak.

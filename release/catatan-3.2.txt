@@ -1,0 +1,6 @@
+Versi 3.2.
+
+- Layar penuh: Arab, terjemah, renungan, penjelasan, dasar kini kartu seragam dengan ukuran huruf yang sama; sumber dirapatkan; tombol Pengaturan ditambahkan; tombol Sembunyikan dihapus.
+- Bagikan gambar: pengaturan ukuran teks dan tampil/sembunyi label atas; gambar 2160x2700 lebih tajam, grain opsional (bawaan mati).
+- Tentang: ikon Instagram dan Threads, akun ditulis walau.hanya1ayat.
+- Pustaka dirapikan: kartu ringkasan dan halaman tema dikelompokkan Ayat dan Hadis.

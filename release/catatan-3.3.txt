@@ -1,0 +1,4 @@
+Versi 3.3.
+
+- Tentang: mencantumkan versi data HadeethEnc (24 Oktober 2026) sesuai ketentuan sumber.
+- Panduan pasang, informasi sumber tidak dikenal, pembuat, dan sumber data dilengkapi di README repositori.

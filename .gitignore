@@ -1,0 +1,16 @@
+build/
+.gradle/
+local.properties
+*.iml
+.idea/
+tools/.github_token
+tools/data/
+tools/.github_token
+tools/data/
+keystore*
+*.jks
+# catatan lokal, tidak masuk repo publik
+CLAUDE.md
+docs/
+release/*.apk
+__pycache__/
