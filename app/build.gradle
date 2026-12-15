@@ -3,7 +3,7 @@ plugins {
 }
 
 def ksProps = new Properties()
-def ksFile = rootProject.file('../WidgetAyat_KEYSTORE/keystore.properties')
+def ksFile = rootProject.file('keystore/keystore.properties')
 if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
 
 android {
@@ -20,9 +20,9 @@ android {
 
     signingConfigs {
         release {
-            // Kunci rilis permanen di luar repo (D:\Claude\WidgetAyat_KEYSTORE). Tanpa berkas itu, jatuh ke kunci debug.
+            // Kunci rilis permanen di keystore/ (di-gitignore). Tanpa berkas itu, jatuh ke kunci debug.
             if (ksFile.exists()) {
-                storeFile file(ksProps['storeFile'])
+                storeFile rootProject.file(ksProps['storeFile'])
                 storePassword ksProps['storePassword']
                 keyAlias ksProps['keyAlias']
                 keyPassword ksProps['keyPassword']
