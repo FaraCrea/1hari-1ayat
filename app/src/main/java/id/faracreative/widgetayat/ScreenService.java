@@ -13,80 +13,52 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 
-/**
- * Service sangat ringan: hanya memegang satu receiver dinamis (ACTION_SCREEN_ON atau ACTION_USER_PRESENT, sesuai
- * pengaturan). Tidak ada thread, timer, atau polling. Receiver dinamis wajib karena Android 8+ melarang keduanya
- * didaftarkan lewat manifest.
- */
+/** Layanan kecil yang hanya mendengarkan layar menyala/HP dibuka. Tanpa polling. */
 public class ScreenService extends Service {
-    private static final String CHANNEL = "layanan";
-    private static final int NOTIF_ID = 1;
-
     private BroadcastReceiver receiver;
 
     private final BroadcastReceiver onScreen = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (QuoteManager.maybeChange(context, Trigger.SRC_EVENT)) WidgetUpdater.refresh(context);
+        @Override public void onReceive(Context c, Intent i) {
+            PendingWork.run(this, () -> Engine.maybeChange(c, Engine.REASON_SCREEN));
         }
     };
 
+    @Override public IBinder onBind(Intent i) { return null; }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        startInForeground();
-        register();
-        return START_STICKY;
-    }
-
-    private void startInForeground() {
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        NotificationChannel ch = new NotificationChannel(CHANNEL, getString(R.string.notif_channel),
-                NotificationManager.IMPORTANCE_LOW);
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        NotificationChannel ch = new NotificationChannel("layanan", getString(R.string.notif_channel), NotificationManager.IMPORTANCE_MIN);
         ch.setShowBadge(false);
         ch.setSound(null, null);
         ch.enableVibration(false);
         nm.createNotificationChannel(ch);
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification n = new Notification.Builder(this, CHANNEL)
+        Notification n = new Notification.Builder(this, "layanan")
                 .setSmallIcon(R.drawable.ic_notif)
                 .setContentText(getString(R.string.notif_text))
-                .setContentIntent(open)
-                .setOngoing(true)
-                .setShowWhen(false)
-                .build();
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(NOTIF_ID, n);
-        }
-    }
-
-    private void register() {
+                .setColor(0xFF1F6B52)
+                .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+                .setOngoing(true).setShowWhen(false).build();
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else startForeground(1, n);
         unregister();
-        String action = Settings.trigger(this) == Trigger.UNLOCK
-                ? Intent.ACTION_USER_PRESENT : Intent.ACTION_SCREEN_ON;
+        String action = Prefs.trigger(this) == Prefs.TRIGGER_UNLOCK ? Intent.ACTION_USER_PRESENT : Intent.ACTION_SCREEN_ON;
         registerReceiver(onScreen, new IntentFilter(action));
         receiver = onScreen;
+        return START_STICKY;
     }
 
     private void unregister() {
-        if (receiver == null) return;
-        try {
-            unregisterReceiver(receiver);
-        } catch (IllegalArgumentException ignored) {
+        if (receiver != null) {
+            try { unregisterReceiver(receiver); } catch (IllegalArgumentException ignored) {}
+            receiver = null;
         }
-        receiver = null;
     }
 
     @Override
     public void onDestroy() {
         unregister();
         super.onDestroy();
-    }
-
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
     }
 }

@@ -8,6 +8,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Pengingat harian tepat waktu (opsional; pengguna bisa menolak, pengingat tetap jalan tanpa ketepatan menit). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Simpan gambar ke galeri di Android 8-9 saja. Android 10+ memakai MediaStore tanpa izin. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <application
         android:allowBackup="false"
@@ -18,7 +24,8 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -37,7 +44,12 @@
             android:theme="@style/AppTheme" />
 
         <activity
-            android:name=".FavoritesActivity"
+            android:name=".AppearanceActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme" />
+
+        <activity
+            android:name=".WelcomeActivity"
             android:exported="false"
             android:theme="@style/AppTheme" />
 
@@ -82,6 +94,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 
@@ -91,6 +104,10 @@
 
         <receiver
             android:name=".DailyReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".ActionReceiver"
             android:exported="false" />
 
         <provider

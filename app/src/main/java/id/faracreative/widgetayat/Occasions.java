@@ -31,4 +31,58 @@ final class Occasions {
         if (dow == DayOfWeek.MONDAY || dow == DayOfWeek.THURSDAY) return SENIN_KAMIS;
         return null;
     }
+
+    /**
+     * Sama seperti {@link #keywords(LocalDate)}, dengan koreksi tanggal Hijriah dari pengguna (-2..+2 hari), karena
+     * awal bulan versi Kemenag bisa berbeda dari Umm al-Qura. Hari Jumat/Senin/Kamis tetap dari tanggal Masehi.
+     */
+    static String[] keywords(LocalDate date, int hijriOffset) {
+        if (hijriOffset == 0) return keywords(date);
+        HijrahDate h = HijrahDate.from(date.plusDays(hijriOffset));
+        int month = h.get(ChronoField.MONTH_OF_YEAR);
+        int day = h.get(ChronoField.DAY_OF_MONTH);
+        DayOfWeek dow = date.getDayOfWeek();
+        if (month == 9) return RAMADAN;
+        if (month == 12 && day <= 10) return ZULHIJAH;
+        if (dow == DayOfWeek.FRIDAY) return JUMAT;
+        if (dow == DayOfWeek.MONDAY || dow == DayOfWeek.THURSDAY) return SENIN_KAMIS;
+        return null;
+    }
+
+    /** Nama hari khusus untuk ditampilkan di Beranda, atau null. */
+    static String name(LocalDate date, int hijriOffset) {
+        try {
+            HijrahDate h = HijrahDate.from(date.plusDays(hijriOffset));
+            int month = h.get(ChronoField.MONTH_OF_YEAR), day = h.get(ChronoField.DAY_OF_MONTH);
+            if (month == 9) return "Ramadan";
+            if (month == 12 && day <= 10) return day == 9 ? "Hari Arafah" : day == 10 ? "Iduladha" : "10 hari awal Zulhijah";
+        } catch (RuntimeException ignored) {
+        }
+        DayOfWeek dow = date.getDayOfWeek();
+        if (dow == DayOfWeek.FRIDAY) return "Jumat";
+        if (dow == DayOfWeek.MONDAY) return "Senin";
+        if (dow == DayOfWeek.THURSDAY) return "Kamis";
+        return null;
+    }
+
+    static String partOfDay(int hour) {
+        if (hour >= 4 && hour < 11) return "pagi";
+        if (hour >= 11 && hour < 15) return "siang";
+        if (hour >= 15 && hour < 19) return "sore";
+        return "malam";
+    }
+
+    private static final String[] BULAN = {"Muharam", "Safar", "Rabiulawal", "Rabiulakhir", "Jumadilawal",
+            "Jumadilakhir", "Rajab", "Syakban", "Ramadan", "Syawal", "Zulkaidah", "Zulhijah"};
+
+    /** Tanggal Hijriah perkiraan (Umm al-Qura + koreksi), mis. "25 Jumadilakhir 1448 H". */
+    static String hijriText(LocalDate date, int hijriOffset) {
+        try {
+            HijrahDate h = HijrahDate.from(date.plusDays(hijriOffset));
+            return h.get(ChronoField.DAY_OF_MONTH) + " " + BULAN[h.get(ChronoField.MONTH_OF_YEAR) - 1] + " "
+                    + h.get(ChronoField.YEAR_OF_ERA) + " H";
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
 }

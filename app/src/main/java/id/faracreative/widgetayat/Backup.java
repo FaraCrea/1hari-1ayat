@@ -12,86 +12,89 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
-/** Ekspor/impor favorit, kutipan disembunyikan, tema dimatikan, dan pengaturan sebagai teks JSON. */
-final class Backup {
-    private static final String APP = "widgetayat";
+/**
+ * Cadangan sebagai teks JSON. Versi 2 sama bentuknya dengan versi 1 (3.x), jadi cadangan lama tetap bisa
+ * dipulihkan, dan cadangan baru tetap bisa dibaca aplikasi 3.x.
+ */
+public final class Backup {
     private static final Set<String> SKIP = new HashSet<>(Arrays.asList(
-            "seen", "last_index", "last_ms", "last_day", "last_update_check", "first_run_done"));
+            "seen", "first_run_done", "last_index", "last_ms", "last_day", "last_update_check"));
+    private static final Set<String> SETS = new HashSet<>(Arrays.asList("favs", "hidden", "blocked_tags"));
 
-    private Backup() {
+    private Backup() {}
+
+    /** Kunci tampilan per widget (w123_ap_...) tidak dibawa karena nomor widget berbeda di HP lain. */
+    private static boolean skip(String k) {
+        return SKIP.contains(k) || SETS.contains(k) || k.matches("w\\d+_.*");
     }
 
-    static String export(Context c) {
-        try {
-            SharedPreferences p = Settings.p(c);
-            JSONObject o = new JSONObject();
-            o.put("app", APP);
-            o.put("version", 1);
-            o.put("favs", new JSONArray(Settings.favs(c)));
-            o.put("hidden", new JSONArray(Settings.hidden(c)));
-            o.put("blocked_tags", new JSONArray(Settings.blockedTags(c)));
-            JSONObject prefs = new JSONObject();
-            for (Map.Entry<String, ?> e : p.getAll().entrySet()) {
-                String k = e.getKey();
-                Object v = e.getValue();
-                if (SKIP.contains(k) || v instanceof Set) continue;
-                if (v instanceof Boolean) prefs.put("b:" + k, v);
-                else if (v instanceof Integer) prefs.put("i:" + k, v);
-                else if (v instanceof Long) prefs.put("l:" + k, v);
-                else if (v instanceof String) prefs.put("s:" + k, v);
-            }
-            o.put("prefs", prefs);
-            return o.toString(2);
-        } catch (JSONException e) {
-            throw new IllegalStateException(e);
+    public static String export(Context c) throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("app", "widgetayat");
+        o.put("version", 2);
+        o.put("favs", arr(Prefs.set(c, "favs")));
+        o.put("hidden", arr(Prefs.set(c, "hidden")));
+        o.put("blocked_tags", arr(Prefs.set(c, "blocked_tags")));
+        JSONObject p = new JSONObject();
+        for (Map.Entry<String, ?> e : new java.util.TreeMap<>(Prefs.p(c).getAll()).entrySet()) {
+            String k = e.getKey();
+            Object v = e.getValue();
+            if (skip(k)) continue;
+            if (v instanceof Boolean) p.put("b:" + k, v);
+            else if (v instanceof Integer) p.put("i:" + k, v);
+            else if (v instanceof Long) p.put("l:" + k, v);
+            else if (v instanceof String) p.put("s:" + k, v);
         }
+        o.put("prefs", p);
+        return o.toString(1);
     }
 
-    private static Set<String> toSet(JSONArray a) throws JSONException {
-        Set<String> s = new HashSet<>();
+    private static JSONArray arr(Set<String> s) {
+        JSONArray a = new JSONArray();
+        for (String x : new TreeSet<>(s)) a.put(x);
+        return a;
+    }
+
+    private static HashSet<String> toSet(JSONArray a) throws JSONException {
+        HashSet<String> s = new HashSet<>();
         if (a != null) for (int i = 0; i < a.length(); i++) s.add(a.getString(i));
         return s;
     }
 
-    /** Terapkan cadangan. Favorit dan disembunyikan digabung; pengaturan lain ditimpa. Mengembalikan ringkasan. */
-    static String importFrom(Context c, String text) {
+    /** Memulihkan cadangan; favorit dan yang disembunyikan digabung, pengaturan lain ditimpa. */
+    public static String importFrom(Context c, String text) {
+        JSONObject o;
         try {
-            JSONObject o = new JSONObject(text.trim());
-            if (!APP.equals(o.optString("app")) || o.optInt("version", 0) < 1) {
-                throw new IllegalArgumentException("Bukan cadangan aplikasi ini.");
-            }
-            Set<String> favs = Settings.favs(c);
+            o = new JSONObject(text.trim());
+        } catch (JSONException e) {
+            throw new IllegalArgumentException("Teks bukan cadangan yang valid.");
+        }
+        if (!"widgetayat".equals(o.optString("app")) || o.optInt("version", 0) < 1)
+            throw new IllegalArgumentException("Bukan cadangan aplikasi ini.");
+        try {
+            HashSet<String> favs = Prefs.set(c, "favs");
             favs.addAll(toSet(o.optJSONArray("favs")));
-            Set<String> hidden = Settings.hidden(c);
+            HashSet<String> hidden = Prefs.set(c, "hidden");
             hidden.addAll(toSet(o.optJSONArray("hidden")));
-            SharedPreferences.Editor e = Settings.p(c).edit();
+            SharedPreferences.Editor e = Prefs.p(c).edit();
             e.putStringSet("favs", favs).putStringSet("hidden", hidden)
                     .putStringSet("blocked_tags", toSet(o.optJSONArray("blocked_tags")));
-            JSONObject prefs = o.optJSONObject("prefs");
             int n = 0;
-            if (prefs != null) {
-                Iterator<String> it = prefs.keys();
-                while (it.hasNext()) {
+            JSONObject p = o.optJSONObject("prefs");
+            if (p != null) {
+                for (Iterator<String> it = p.keys(); it.hasNext(); ) {
                     String k = it.next();
                     if (k.length() < 3 || k.charAt(1) != ':') continue;
                     String name = k.substring(2);
-                    if (SKIP.contains(name)) continue;
+                    if (skip(name)) continue;
                     switch (k.charAt(0)) {
-                        case 'b':
-                            e.putBoolean(name, prefs.getBoolean(k));
-                            break;
-                        case 'i':
-                            e.putInt(name, prefs.getInt(k));
-                            break;
-                        case 'l':
-                            e.putLong(name, prefs.getLong(k));
-                            break;
-                        case 's':
-                            e.putString(name, prefs.getString(k));
-                            break;
-                        default:
-                            continue;
+                        case 'b': e.putBoolean(name, p.getBoolean(k)); break;
+                        case 'i': e.putInt(name, p.getInt(k)); break;
+                        case 'l': e.putLong(name, p.getLong(k)); break;
+                        case 's': e.putString(name, p.getString(k)); break;
+                        default: continue;
                     }
                     n++;
                 }
@@ -99,7 +102,7 @@ final class Backup {
             e.apply();
             return favs.size() + " favorit, " + hidden.size() + " disembunyikan, " + n + " pengaturan dipulihkan.";
         } catch (JSONException ex) {
-            throw new IllegalArgumentException("Teks bukan cadangan yang valid.");
+            throw new IllegalArgumentException("Cadangan rusak: " + ex.getMessage());
         }
     }
 }

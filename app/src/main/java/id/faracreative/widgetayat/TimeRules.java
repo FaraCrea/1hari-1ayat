@@ -30,6 +30,12 @@ final class TimeRules {
         return occasion != null ? occasion : preferred(hour);
     }
 
+    /** Seperti di atas, dengan koreksi tanggal Hijriah dari pengguna. */
+    static String[] preferred(int hour, LocalDate date, int hijriOffset) {
+        String[] occasion = Occasions.keywords(date, hijriOffset);
+        return occasion != null ? occasion : preferred(hour);
+    }
+
     /** Apakah jam ini termasuk jam tenang (boleh melewati tengah malam). Mati bila tidak diaktifkan. */
     static boolean isQuiet(boolean on, int startHour, int endHour, int hour) {
         if (!on || startHour == endHour) return false;

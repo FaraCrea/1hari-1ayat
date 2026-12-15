@@ -7,41 +7,38 @@ import android.content.Intent;
 import android.os.Bundle;
 
 public class QuoteWidgetProvider extends AppWidgetProvider {
-
     @Override
-    public void onReceive(Context context, Intent intent) {
-        if (WidgetUpdater.ACTION_NEXT.equals(intent.getAction())) {
-            QuoteManager.change(context);
-            WidgetUpdater.refresh(context);
+    public void onReceive(Context c, Intent i) {
+        if (Widgets.ACTION_NEXT.equals(i.getAction())) {
+            PendingWork.run(this, () -> Engine.change(c));
             return;
         }
-        super.onReceive(context, intent);
+        super.onReceive(c, i);
     }
 
     @Override
-    public void onEnabled(Context context) {
-        Scheduler.apply(context);
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        PendingWork.run(this, () -> {
+            Engine.maybeChange(c, Trigger.SRC_UPDATE);
+            Quotes.Quote q = Engine.current(c);
+            for (int id : ids) Widgets.update(c, m, id, q);
+            Engine.apply(c);
+        });
     }
 
     @Override
-    public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        // Mode jam/harian: pastikan tidak basi bila alarm tertunda. Mode layar tidak berganti di sini.
-        QuoteManager.maybeChange(context, Trigger.SRC_UPDATE);
-        WidgetUpdater.refresh(context);
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle b) {
+        PendingWork.run(this, () -> Widgets.update(c, m, id, Engine.current(c)));
     }
 
     @Override
-    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
-        WidgetUpdater.refresh(context);
+    public void onDeleted(Context c, int[] ids) {
+        for (int id : ids) Appearance.clear(c, id);
     }
 
     @Override
-    public void onDeleted(Context context, int[] ids) {
-        for (int id : ids) Appearance.clear(context, id);
-    }
+    public void onEnabled(Context c) { Engine.apply(c); }
 
     @Override
-    public void onDisabled(Context context) {
-        Scheduler.apply(context);
-    }
+    public void onDisabled(Context c) { Engine.apply(c); }
 }

@@ -1,0 +1,13 @@
+Versi 4.0. Tampilan dan aplikasi dirombak total. Data 681 ayat dan hadis beserta sumbernya tidak diubah sama sekali.
+
+- Layar utama baru dengan empat bagian: Beranda, Pustaka, Koleksi, Atur. Tema terang, gelap, atau ikuti sistem.
+- Beranda: kutipan yang sedang tampil di widget, tanggal Masehi dan Hijriah, hari khusus, hari beruntun, dan riwayat.
+- Pustaka: telusuri dan cari semua 681 kutipan menurut kata, sumber, jenis, dan tema.
+- Koleksi: favorit, riwayat 60 kutipan terakhir, dan kutipan yang disembunyikan.
+- Layar penuh: huruf Arab Amiri Quran, ukuran teks bisa diatur, dan tombol pasang ke widget.
+- Widget: lima tema (Gelap, Terang, Zamrud, Pasir, Ikuti sistem), tombol ganti kutipan, pratinjau langsung saat mengatur.
+- Gambar bagikan: tujuh latar dan tiga ukuran (Feed 4:5, Story 9:16, Persegi), bisa disimpan ke galeri.
+- Koreksi tanggal Hijriah -2 sampai +2 hari untuk Ramadan dan Zulhijah.
+- Pengingat harian bisa tepat waktu, notifikasinya punya tombol Favorit dan Bagikan.
+- Cadangan bisa disimpan dan dibuka sebagai berkas.
+- Lebih ringan: data dibaca sekali ke memori, tidak dibaca ulang setiap ganti kutipan.

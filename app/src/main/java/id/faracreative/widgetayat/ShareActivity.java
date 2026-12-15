@@ -1,216 +1,210 @@
 package id.faracreative.widgetayat;
 
+import android.Manifest;
 import android.app.Activity;
-import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.IOException;
+import java.io.OutputStream;
 
-/** Bagikan: hanya teks, atau kartu gambar 4:5 dengan pilihan latar. Pratinjau dirender di thread latar. */
+/** Bagikan sebagai teks atau gambar, dengan pratinjau, tujuh latar, tiga ukuran, dan simpan ke galeri. */
 public class ShareActivity extends Activity {
-    static final String EXTRA_INDEX = "index";
-
-    private final Handler ui = new Handler(Looper.getMainLooper());
     private Quotes.Quote quote;
-    private boolean image = true;
-    private int bg;
-    private boolean arab;
-    private int sizePct = 100;
-    private boolean header = true, grain;
-    private int renderToken;
-    private Bitmap current;
-
+    private final ShareRenderer.Opts o = new ShareRenderer.Opts();
+    private boolean image;
     private ImageView preview;
     private TextView hint;
-    private View imageOptions;
-    private boolean previewOpen = true;
-    private TextView previewToggle;
+    private LinearLayout imageOptions;
+    private TextView textPreview;
+    private int token;
+    private View saveBtn;
 
     @Override
     protected void onCreate(Bundle b) {
+        Ui.theme(this);
         super.onCreate(b);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
-        int idx = getIntent().getIntExtra(EXTRA_INDEX, -1);
-        Quotes.Quote q = idx >= 0 ? QuoteManager.get(this, idx) : null;
-        quote = q != null ? q : QuoteManager.current(this);
-        if (quote == null) {
-            finish();
-            return;
-        }
-        bg = Settings.shareBg(this);
-        arab = Settings.shareArab(this) && !quote.arab.isEmpty();
-        image = Settings.shareMode(this) != Settings.SHARE_TEXT;
-        sizePct = Settings.shareSize(this);
-        header = Settings.shareHeader(this);
-        grain = Settings.shareGrain(this);
+        int idx = getIntent().getIntExtra("index", -1);
+        quote = idx >= 0 ? Store.get(this, idx) : Engine.current(this);
+        if (quote == null) { finish(); return; }
+        o.bg = Math.max(0, Math.min(ShareRenderer.BG_NAMES.length - 1, Prefs.i(this, "share_bg", 0)));
+        o.ratio = Math.max(0, Math.min(2, Prefs.i(this, "share_ratio", 0)));
+        o.arab = Prefs.b(this, "share_arab", true) && !quote.arab.isEmpty();
+        o.sizePct = Math.max(60, Math.min(140, Prefs.i(this, "share_size", 100)));
+        o.header = Prefs.b(this, "share_header", true);
+        o.grain = Prefs.b(this, "share_grain", false);
+        o.footer = Prefs.b(this, "share_footer", true);
+        image = getIntent().getBooleanExtra("image", true);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(Ui.dp(this, 18), Ui.dp(this, 28), Ui.dp(this, 18), Ui.dp(this, 24));
-        root.addView(Ui.text(this, "Bagikan", 26, Ui.TEXT, true));
+        Ui.Pal p = Ui.pal(this);
+        LinearLayout c = Ui.page(this, "Bagikan");
+        c.addView(Ui.segmented(this, new String[]{"Hanya teks", "Dengan gambar"}, image ? 1 : 0, i -> { image = i == 1; sync(); }));
 
-        root.addView(Ui.segmented(this, new String[]{"Hanya teks", "Dengan gambar"}, image ? 1 : 0, i -> {
-            image = i == 1;
-            sync();
-        }), Ui.lp(this, 16));
-
-        previewToggle = Ui.text(this, "Pratinjau  ▾", 14, Ui.GOLD, true);
-        previewToggle.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), 0, Ui.dp(this, 4));
-        previewToggle.setOnClickListener(v -> {
-            previewOpen = !previewOpen;
-            sync();
-        });
-        root.addView(previewToggle, Ui.lp(this, 12));
         preview = new ImageView(this);
         preview.setAdjustViewBounds(true);
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        preview.setBackground(Ui.round(Ui.CARD, 14, this));
-        hint = Ui.text(this, "", 13, Ui.MUTED, false);
-        hint.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), 0, 0);
-        root.addView(preview, Ui.lp(this, 16));
-        root.addView(hint);
+        preview.setBackground(Ui.round(p.surface2, 16, this));
+        preview.setClipToOutline(true);
+        c.addView(preview, Ui.lp(this, 16));
+        hint = Ui.caption(this, "");
+        c.addView(hint, Ui.lp(this, 6));
+        textPreview = Ui.body(this, quote.shareText(true, false));
+        textPreview.setBackground(Ui.outline(p.surface, p.line, 16, this));
+        int pad = Ui.dp(this, 16);
+        textPreview.setPadding(pad, pad, pad, pad);
+        textPreview.setTextIsSelectable(true);
+        c.addView(textPreview, Ui.lp(this, 16));
 
-        LinearLayout opts = new LinearLayout(this);
-        opts.setOrientation(LinearLayout.VERTICAL);
-        opts.addView(Ui.labelBlock(this, "Latar", null), Ui.lp(this, 16));
-        opts.addView(Ui.segmented(this, ShareImage.NAMES, bg, i -> {
-            bg = i;
-            Settings.setShareBg(this, i);
-            render();
-        }), Ui.lp(this, 8));
-        if (!quote.arab.isEmpty()) {
-            opts.addView(Ui.switchRow(this, "Sertakan teks Arab", arab, on -> {
-                arab = on;
-                Settings.setShareArab(this, on);
+        imageOptions = Ui.vbox(this);
+        imageOptions.addView(Ui.section(this, "Ukuran"));
+        imageOptions.addView(Ui.segmented(this, ShareRenderer.RATIO_NAMES, o.ratio, i -> { o.ratio = i; Prefs.put(this, "share_ratio", i); render(); }));
+        imageOptions.addView(Ui.section(this, "Latar"));
+        LinearLayout chips = Ui.hbox(this);
+        TextView[] cs = new TextView[ShareRenderer.BG_NAMES.length];
+        for (int i = 0; i < cs.length; i++) {
+            final int k = i;
+            cs[i] = Ui.chip(this, ShareRenderer.BG_NAMES[i], i == o.bg, v -> {
+                o.bg = k;
+                Prefs.put(this, "share_bg", k);
+                for (int j = 0; j < cs.length; j++) Ui.styleChip(cs[j], j == k);
                 render();
-            }), Ui.lp(this, 8));
+            });
+            chips.addView(cs[i], Ui.wrap(this, i == 0 ? 0 : 8));
         }
-        TextView sizeLabel = Ui.text(this, "", 14, Ui.TEXT, false);
-        Runnable setSizeLabel = () -> sizeLabel.setText("Ukuran teks: " + sizePct + "%");
-        setSizeLabel.run();
-        opts.addView(sizeLabel, Ui.lp(this, 14));
-        opts.addView(Ui.seek(this, 80, sizePct - 60, p -> {
-            sizePct = p + 60;
-            setSizeLabel.run();
-        }, () -> {
-            Settings.setShareSize(this, sizePct);
-            render();
-        }));
-        opts.addView(Ui.switchRow(this, "Tampilkan label atas (mis. Hadis · Akhlak Terpuji)", header, on -> {
-            header = on;
-            Settings.setShareHeader(this, on);
-            render();
-        }), Ui.lp(this, 6));
-        opts.addView(Ui.switchRow(this, "Tekstur grain halus", grain, on -> {
-            grain = on;
-            Settings.setShareGrain(this, on);
-            render();
-        }));
-        imageOptions = opts;
-        root.addView(opts);
+        imageOptions.addView(Ui.chipRow(this, chips));
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.slider(this, "Ukuran teks", 60, 140, o.sizePct, v -> v + "%",
+                v -> { o.sizePct = v; Prefs.put(this, "share_size", v); }, this::render));
+        if (!quote.arab.isEmpty()) {
+            card.addView(Ui.divider(this));
+            card.addView(Ui.switchRow(this, "Sertakan teks Arab", null, o.arab, v -> { o.arab = v; Prefs.put(this, "share_arab", v); render(); }));
+        }
+        card.addView(Ui.switchRow(this, "Tampilkan label atas", "Mis. Hadis · Akhlak Terpuji", o.header, v -> { o.header = v; Prefs.put(this, "share_header", v); render(); }));
+        card.addView(Ui.switchRow(this, "Tanda kecil di bawah", "Tulisan \"1 Hari 1 Ayat\"", o.footer, v -> { o.footer = v; Prefs.put(this, "share_footer", v); render(); }));
+        card.addView(Ui.switchRow(this, "Tekstur grain halus", null, o.grain, v -> { o.grain = v; Prefs.put(this, "share_grain", v); render(); }));
+        imageOptions.addView(card, Ui.lp(this, 14));
+        c.addView(imageOptions);
 
-        root.addView(Ui.button(this, "Bagikan", true, v -> share()), Ui.lp(this, 20));
-
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Ui.BG);
-        sv.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        setContentView(sv);
+        LinearLayout btns = Ui.hbox(this);
+        TextView save = Ui.button(this, "Simpan ke galeri", 1, v -> save());
+        saveBtn = save;
+        TextView share = Ui.button(this, "Bagikan", 0, v -> share());
+        btns.addView(save, Ui.weight(1, 0, this));
+        btns.addView(share, Ui.weight(1, 10, this));
+        c.addView(btns, Ui.lp(this, 20));
         sync();
     }
 
     private void sync() {
         imageOptions.setVisibility(image ? View.VISIBLE : View.GONE);
-        previewToggle.setVisibility(image ? View.VISIBLE : View.GONE);
-        previewToggle.setText(previewOpen ? "Pratinjau  ▾" : "Pratinjau  ▸");
-        if (image) {
-            preview.setVisibility(previewOpen ? View.VISIBLE : View.GONE);
-            if (current == null) render();
-        } else {
-            preview.setVisibility(View.GONE);
-            hint.setText(quote.shareText());
-        }
+        preview.setVisibility(image ? View.VISIBLE : View.GONE);
+        hint.setVisibility(image ? View.VISIBLE : View.GONE);
+        textPreview.setVisibility(image ? View.GONE : View.VISIBLE);
+        saveBtn.setVisibility(image ? View.VISIBLE : View.GONE);
+        if (image) render();
     }
 
     private void render() {
-        final int token = ++renderToken;
+        if (!image) return;
+        int t = ++token;
         hint.setText("Menyiapkan gambar…");
-        final int bgNow = bg;
-        final boolean arabNow = arab;
-        final int sizeNow = sizePct;
-        final boolean headerNow = header, grainNow = grain;
+        ShareRenderer.Opts copy = copy();
         new Thread(() -> {
-            Bitmap bmp = null;
-            try {
-                int font = Appearance.load(this, 0).font;
-                try {
-                    bmp = ShareImage.render(getApplicationContext(), quote, bgNow, arabNow, font, sizeNow, headerNow,
-                            grainNow, 2);
-                } catch (OutOfMemoryError e) {
-                    bmp = ShareImage.render(getApplicationContext(), quote, bgNow, arabNow, font, sizeNow, headerNow,
-                            grainNow, 1);
-                }
-            } catch (RuntimeException | OutOfMemoryError e) {
-                // dilaporkan lewat hint di bawah
-            }
-            final Bitmap result = bmp;
-            ui.post(() -> {
-                if (token != renderToken || isFinishing()) return;
-                if (result == null) {
-                    hint.setText("Gagal membuat gambar. Pakai \"Hanya teks\".");
-                    return;
-                }
-                current = result;
-                android.graphics.drawable.BitmapDrawable bd = new android.graphics.drawable.BitmapDrawable(getResources(), result);
-                bd.setFilterBitmap(true);
-                bd.setAntiAlias(true);
-                preview.setImageDrawable(bd);
-                hint.setText("2160 × 2700 (4:5), siap untuk Instagram dan Threads.");
+            Bitmap bmp = ShareRenderer.render(this, quote, copy, 720);
+            runOnUiThread(() -> {
+                if (t != token || isFinishing()) { bmp.recycle(); return; }
+                preview.setImageBitmap(bmp);
+                int w = 2160;
+                hint.setText("Gambar " + w + " × " + ShareRenderer.height(w, copy.ratio) + " px");
             });
         }, "share-render").start();
     }
 
+    private ShareRenderer.Opts copy() {
+        ShareRenderer.Opts c = new ShareRenderer.Opts();
+        c.bg = o.bg; c.ratio = o.ratio; c.arab = o.arab; c.sizePct = o.sizePct;
+        c.header = o.header; c.grain = o.grain; c.footer = o.footer;
+        return c;
+    }
+
+    private int fullWidth() { return o.ratio == 1 ? 1620 : 2160; }
+
     private void share() {
-        if (!image) {
-            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, quote.shareText());
-            startActivity(Intent.createChooser(i, "Bagikan"));
-            return;
-        }
-        if (current == null) {
-            Toast.makeText(this, "Gambar belum siap.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            File dir = new File(getCacheDir(), "share");
-            dir.mkdirs();
-            File f = new File(dir, "kutipan.png");
-            try (FileOutputStream os = new FileOutputStream(f)) {
-                current.compress(Bitmap.CompressFormat.PNG, 100, os);
+        if (!image) { Actions.shareText(this, quote); return; }
+        hint.setText("Menyiapkan gambar…");
+        ShareRenderer.Opts copy = copy();
+        new Thread(() -> {
+            try {
+                Bitmap bmp = ShareRenderer.render(this, quote, copy, fullWidth());
+                File dir = FileShareProvider.dir(this, "share");
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) f.delete();
+                File f = new File(dir, "ayat-" + quote.index + ".png");
+                try (FileOutputStream out = new FileOutputStream(f)) { bmp.compress(Bitmap.CompressFormat.PNG, 100, out); }
+                bmp.recycle();
+                Uri u = FileShareProvider.uri("share", f.getName());
+                Intent i = new Intent(Intent.ACTION_SEND).setType("image/png")
+                        .putExtra(Intent.EXTRA_STREAM, u)
+                        .putExtra(Intent.EXTRA_TEXT, quote.source)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                i.setClipData(android.content.ClipData.newRawUri("", u));
+                runOnUiThread(() -> { hint.setText(""); startActivity(Intent.createChooser(i, "Bagikan gambar")); });
+            } catch (Exception e) {
+                runOnUiThread(() -> Ui.toastLong(this, "Gagal membuat gambar: " + e.getMessage()));
             }
-            Uri uri = FileShareProvider.uriFor("share", f.getName());
-            Intent i = new Intent(Intent.ACTION_SEND).setType("image/png")
-                    .putExtra(Intent.EXTRA_STREAM, uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            i.setClipData(ClipData.newRawUri("kutipan", uri));
-            startActivity(Intent.createChooser(i, "Bagikan"));
-        } catch (IOException e) {
-            Toast.makeText(this, "Gagal menyimpan gambar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }, "share-full").start();
+    }
+
+    private void save() {
+        if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 5);
+            return;
         }
+        hint.setText("Menyimpan…");
+        ShareRenderer.Opts copy = copy();
+        new Thread(() -> {
+            String msg;
+            try {
+                Bitmap bmp = ShareRenderer.render(this, quote, copy, fullWidth());
+                String name = "1hari1ayat-" + System.currentTimeMillis() + ".png";
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                    v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/1 Hari 1 Ayat");
+                    Uri u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                    try (OutputStream out = getContentResolver().openOutputStream(u)) { bmp.compress(Bitmap.CompressFormat.PNG, 100, out); }
+                } else {
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "1 Hari 1 Ayat");
+                    dir.mkdirs();
+                    File f = new File(dir, name);
+                    try (FileOutputStream out = new FileOutputStream(f)) { bmp.compress(Bitmap.CompressFormat.PNG, 100, out); }
+                    sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, Uri.fromFile(f)));
+                }
+                bmp.recycle();
+                msg = "Tersimpan di Galeri › Pictures › 1 Hari 1 Ayat";
+            } catch (Exception e) {
+                msg = "Gagal menyimpan: " + e.getMessage();
+            }
+            String m = msg;
+            runOnUiThread(() -> { hint.setText(""); Ui.toastLong(this, m); });
+        }, "share-save").start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code == 5 && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) save();
     }
 }

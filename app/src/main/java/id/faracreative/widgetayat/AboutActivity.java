@@ -1,140 +1,105 @@
 package id.faracreative.widgetayat;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
-import android.view.ViewGroup;
-import android.widget.Button;
+import android.view.Gravity;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 
-/** Tentang: nama, versi, pembuat, sumber data, metode verifikasi hadis, lisensi huruf, tautan repo. */
+/** Tentang aplikasi, sumber data, metode verifikasi, dan lisensi huruf. */
 public class AboutActivity extends Activity {
-
     @Override
     protected void onCreate(Bundle b) {
+        Ui.theme(this);
         super.onCreate(b);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(Ui.dp(this, 18), Ui.dp(this, 28), Ui.dp(this, 18), Ui.dp(this, 32));
+        Ui.Pal p = Ui.pal(this);
+        LinearLayout c = Ui.page(this, "Tentang");
 
-        root.addView(Ui.text(this, getString(R.string.app_name), 24, Ui.TEXT, true));
-        root.addView(Ui.text(this, "Versi " + Updates.versionName(this) + " (" + Updates.versionCode(this) + ")", 14,
-                Ui.GOLD, true), Ui.lp(this, 4));
-        root.addView(Ui.text(this, "Dibuat oleh Fara Creative", 14, Ui.MUTED, false), Ui.lp(this, 2));
+        LinearLayout hero = Ui.vbox(this);
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        hero.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 84), Ui.dp(this, 84)));
+        TextView name = Ui.title(this, getString(R.string.app_name), 22);
+        name.setGravity(Gravity.CENTER);
+        hero.addView(name, Ui.lp(this, 10));
+        TextView ver = Ui.caption(this, "Versi " + Updates.versionName(this) + "  ·  Fara Creative");
+        ver.setGravity(Gravity.CENTER);
+        hero.addView(ver, Ui.lp(this, 4));
+        TextView tag = Ui.body(this, "Satu ayat atau hadis sahih di layar utama, berganti otomatis.");
+        tag.setGravity(Gravity.CENTER);
+        hero.addView(tag, Ui.lp(this, 8));
+        c.addView(hero, Ui.lp(this, 8));
 
-        card(root, "Sumber data",
-                "• Ayat: terjemah Kemenag RI dan teks Arab Uthmani, lewat equran.id.\n"
-                        + "• Hadis: HadeethEnc.com (terjemah Indonesia, penjelasan, dan derajat), versi data 24 Oktober 2026, tidak diubah isinya.\n"
-                        + "• Pembanding teks hadis: korpus hadith-api (fawazahmed0) untuk Sahih al-Bukhari, Sahih Muslim, "
-                        + "dan empat Sunan.");
-        card(root, "Metode verifikasi hadis",
-                "Hanya hadis berderajat Sahih. Setiap hadis dicocokkan teks Arabnya dengan korpus independen: harus ditemukan "
-                        + "di Sahih al-Bukhari atau Sahih Muslim. Hadis dari Sunan (Tirmidzi, Abu Daud, Nasa'i, Ibnu Majah) "
-                        + "hanya dipakai bila Al-Albani menilainya Sahih. Nomor rujukan dikoreksi mengikuti korpus. Yang tidak "
-                        + "bisa diverifikasi dibuang. Dasar tiap hadis tertulis di layar penuh. Aplikasi ini bukan pengganti "
-                        + "bertanya kepada ahli ilmu.");
-        root.addView(Ui.button(this, "Periksa pembaruan", true, v -> check()), Ui.lp(this, 14));
+        int ayat = 0, hadis = 0;
+        for (Quotes.Quote q : Store.all(this)) { if (q.ayat) ayat++; else hadis++; }
+        LinearLayout stats = Ui.hbox(this);
+        stats.addView(stat(String.valueOf(ayat), "ayat"), Ui.weight(1, 0, this));
+        stats.addView(stat(String.valueOf(hadis), "hadis sahih"), Ui.weight(1, 10, this));
+        c.addView(stats, Ui.lp(this, 18));
 
-        LinearLayout follow = Ui.card(this);
-        follow.addView(Ui.text(this, "Ikuti kami", 13, Ui.GOLD, true));
-        TextView acct = Ui.text(this, "walau.hanya1ayat", 18, Ui.TEXT, true);
-        acct.setPadding(0, Ui.dp(this, 6), 0, 0);
-        acct.setTextIsSelectable(true);
-        follow.addView(acct);
-        follow.addView(Ui.text(this, "Ayat dan hadis harian di Instagram dan Threads", 13, Ui.MUTED, false));
-        root.addView(follow, Ui.lp(this, 14));
-        LinearLayout social = new LinearLayout(this);
-        social.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams s1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        s1.rightMargin = Ui.dp(this, 6);
-        Button ig = Ui.button(this, "Instagram", false, v -> open("https://www.instagram.com/walau.hanya1ayat/"));
-        withIcon(ig, R.drawable.ic_instagram);
-        social.addView(ig, s1);
-        LinearLayout.LayoutParams s2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        s2.leftMargin = Ui.dp(this, 6);
-        Button th = Ui.button(this, "Threads", false, v -> open("https://www.threads.com/@walau.hanya1ayat"));
-        withIcon(th, R.drawable.ic_threads);
-        social.addView(th, s2);
-        root.addView(social, Ui.lp(this, 10));
+        block(c, "Sumber data", "• Ayat: terjemah Kemenag RI dan teks Arab Uthmani, lewat equran.id.\n• Hadis: HadeethEnc.com (terjemah Indonesia, penjelasan, dan derajat), versi data 24 Oktober 2026, tidak diubah isinya.\n• Pembanding teks hadis: korpus hadith-api (fawazahmed0) untuk Sahih al-Bukhari, Sahih Muslim, dan empat Sunan.\n\nSemua data ada di dalam aplikasi; internet hanya dipakai untuk memeriksa pembaruan.");
+        block(c, "Metode verifikasi hadis", "Hanya hadis berderajat Sahih. Setiap hadis dicocokkan teks Arabnya dengan korpus independen: harus ditemukan di Sahih al-Bukhari atau Sahih Muslim. Hadis dari Sunan (Tirmidzi, Abu Daud, Nasa'i, Ibnu Majah) hanya dipakai bila Al-Albani menilainya Sahih. Nomor rujukan dikoreksi mengikuti korpus. Yang tidak bisa diverifikasi dibuang. Dasar tiap hadis tertulis di layar penuh. Renungan adalah catatan penulis, bukan bagian dalil. Aplikasi ini bukan pengganti bertanya kepada ahli ilmu.");
 
-        TextView lic = Ui.text(this, "Lisensi huruf bawaan (Lora, Nunito Sans, Literata)", 12, Ui.MUTED, false);
-        lic.setPadding(Ui.dp(this, 4), Ui.dp(this, 28), 0, 0);
-        lic.setPaintFlags(lic.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
-        lic.setOnClickListener(v -> license());
-        root.addView(lic);
-        root.addView(Ui.text(this, "Huruf-huruf ini berlisensi SIL Open Font License, yang mewajibkan teks lisensinya "
-                + "disertakan. Isinya mengizinkan huruf dipakai dan dibagikan gratis, termasuk di aplikasi ini.", 11,
-                Ui.MUTED, false), Ui.lp(this, 4));
+        c.addView(Ui.section(this, "Ikuti kami"));
+        LinearLayout f = Ui.card(this);
+        f.addView(Ui.body(this, "Ayat dan hadis harian di Instagram dan Threads"));
+        f.addView(Ui.row(this, R.drawable.ic_link, "Instagram", "@walau.hanya1ayat", v -> Actions.openUrl(this, "https://www.instagram.com/walau.hanya1ayat/")), Ui.lp(this, 6));
+        f.addView(Ui.row(this, R.drawable.ic_link, "Threads", "@walau.hanya1ayat", v -> Actions.openUrl(this, "https://www.threads.com/@walau.hanya1ayat")));
+        c.addView(f);
 
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Ui.BG);
-        sv.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        setContentView(sv);
+        c.addView(Ui.section(this, "Lisensi huruf dan ikon"));
+        LinearLayout l = Ui.card(this);
+        l.addView(Ui.body(this, "Huruf bawaan (Lora, Nunito Sans, Literata, Amiri, Amiri Quran) berlisensi SIL Open Font License, yang mewajibkan teks lisensinya disertakan. Isinya mengizinkan huruf dipakai dan dibagikan, termasuk di aplikasi berbayar, selama hurufnya tidak dijual tersendiri."));
+        l.addView(Ui.row(this, R.drawable.ic_doc, "Lora, Nunito Sans, Literata", "Lihat teks lisensi", v -> showAsset("FONT-LICENSE-OFL.txt")), Ui.lp(this, 6));
+        l.addView(Ui.row(this, R.drawable.ic_doc, "Amiri dan Amiri Quran", "Lihat teks lisensi", v -> showAsset("AMIRI-LICENSE-OFL.txt")));
+        l.addView(Ui.caption(this, "Ikon: Material Icons oleh Google, Apache License 2.0."), Ui.lp(this, 8));
+        c.addView(l);
+        TextView by = Ui.caption(this, "Dibuat oleh Fara Creative");
+        by.setGravity(Gravity.CENTER);
+        c.addView(by, Ui.lp(this, 24));
     }
 
-    private void withIcon(Button b, int res) {
-        android.graphics.drawable.Drawable d = getDrawable(res).mutate();
-        d.setTint(Ui.GOLD);
-        int sz = Ui.dp(this, 20);
-        d.setBounds(0, 0, sz, sz);
-        b.setCompoundDrawablesRelative(d, null, null, null);
-        b.setCompoundDrawablePadding(Ui.dp(this, 10));
+    private LinearLayout stat(String big, String small) {
+        LinearLayout s = Ui.card(this);
+        s.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView b = Ui.title(this, big, 26);
+        b.setTextColor(Ui.pal(this).accent);
+        s.addView(b);
+        s.addView(Ui.caption(this, small));
+        return s;
     }
 
-    private void open(String url) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-        } catch (RuntimeException e) {
-            Toast.makeText(this, "Tidak ada aplikasi untuk membuka tautan.", Toast.LENGTH_SHORT).show();
-        }
+    private void block(LinearLayout c, String t, String body) {
+        c.addView(Ui.section(this, t));
+        LinearLayout card = Ui.card(this);
+        TextView tv = Ui.body(this, body);
+        tv.setTextIsSelectable(true);
+        card.addView(tv);
+        c.addView(card);
     }
 
-    private void card(LinearLayout root, String title, String body) {
-        LinearLayout c = Ui.card(this);
-        c.addView(Ui.text(this, title, 13, Ui.GOLD, true));
-        TextView t = Ui.text(this, body, 14, Ui.TEXT, false);
-        t.setLineSpacing(0, 1.2f);
-        t.setPadding(0, Ui.dp(this, 6), 0, 0);
-        c.addView(t);
-        root.addView(c, Ui.lp(this, 14));
-    }
-
-    private void license() {
+    private void showAsset(String name) {
         String text;
-        try (InputStream in = getAssets().open("FONT-LICENSE-OFL.txt")) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[4096];
+        try (InputStream in = getAssets().open(name)) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
             int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            text = out.toString("UTF-8");
-        } catch (IOException e) {
-            text = "Lisensi tidak ditemukan.";
+            while ((n = in.read(b)) > 0) o.write(b, 0, n);
+            text = o.toString("UTF-8");
+        } catch (Exception e) {
+            text = "Berkas lisensi tidak ditemukan.";
         }
-        TextView t = Ui.text(this, text, 11, Ui.TEXT, false);
-        t.setPadding(Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 20), Ui.dp(this, 12));
-        ScrollView sv = new ScrollView(this);
-        sv.addView(t);
-        new AlertDialog.Builder(this).setTitle("Lisensi huruf").setView(sv).setPositiveButton("Tutup", null).show();
-    }
-
-    private void check() {
-        Toast.makeText(this, "Memeriksa…", Toast.LENGTH_SHORT).show();
-        Updates.check(this, (newer, error) -> {
-            if (error != null) Toast.makeText(this, "Gagal memeriksa: " + error, Toast.LENGTH_LONG).show();
-            else if (newer == null) Toast.makeText(this, "Sudah versi terbaru.", Toast.LENGTH_SHORT).show();
-            else Updates.showDialog(this, newer);
-        });
+        TextView tv = Ui.text(this, text, 12, Ui.pal(this).text2, false);
+        int p = Ui.dp(this, 20);
+        tv.setPadding(p, p, p, p);
+        tv.setTextIsSelectable(true);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        Ui.dialog(this).setTitle("Lisensi huruf").setView(sv).setPositiveButton("Tutup", null).show();
     }
 }

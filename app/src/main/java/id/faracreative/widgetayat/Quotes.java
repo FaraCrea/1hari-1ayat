@@ -70,6 +70,25 @@ final class Quotes {
             return b.toString();
         }
 
+        private String lower;
+
+        /** Teks huruf kecil (tema, terjemah, sumber, renungan) untuk pencarian di Pustaka. */
+        String lower() {
+            if (lower == null) lower = (tag + " " + text + " " + source + " " + renungan).toLowerCase(Locale.ROOT);
+            return lower;
+        }
+
+        /** Teks bagikan dengan pilihan: Arab ikut atau tidak, renungan ikut atau tidak (diberi label bukan dalil). */
+        String shareText(boolean withArab, boolean withRenungan) {
+            StringBuilder b = new StringBuilder();
+            if (withArab && !arab.isEmpty()) b.append(arab).append("\n\n");
+            b.append(text).append("\n\n— ").append(source);
+            if (withRenungan && !renungan.isEmpty()) {
+                b.append("\n\nRenungan (catatan penulis, bukan bagian dalil):\n").append(renungan);
+            }
+            return b.toString();
+        }
+
         /** Label kecil di atas kutipan, mis. "Ayat · Sabar". */
         String header() {
             return (ayat ? "Ayat" : "Hadis") + " · " + tag;

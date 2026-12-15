@@ -4,12 +4,13 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** Boot atau setelah app diperbarui: pasang ulang alarm dan service. */
+/** Setelah HP dinyalakan ulang atau aplikasi diperbarui: pasang lagi jadwal dan gambar ulang widget. */
 public class SystemReceiver extends BroadcastReceiver {
     @Override
-    public void onReceive(Context context, Intent intent) {
-        Scheduler.apply(context);
-        QuoteManager.maybeChange(context, Trigger.SRC_UPDATE);
-        WidgetUpdater.refresh(context);
+    public void onReceive(Context c, Intent i) {
+        PendingWork.run(this, () -> {
+            Engine.apply(c);
+            if (!Engine.maybeChange(c, Trigger.SRC_UPDATE)) Widgets.updateAll(c);
+        });
     }
 }
