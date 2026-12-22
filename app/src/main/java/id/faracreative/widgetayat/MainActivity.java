@@ -65,13 +65,15 @@ public class MainActivity extends Activity {
     private int savedMode = 0;
     private TextView savedEmpty;
 
+    private boolean fresh = true;
+    private boolean pendingSample;
+
     @Override
     protected void onCreate(Bundle b) {
         Ui.theme(this);
         super.onCreate(b);
         p = Ui.pal(this);
-        if (b != null) tab = b.getInt("tab", TAB_HOME);
-        tab = getIntent().getIntExtra("tab", tab);
+        tab = b != null ? b.getInt("tab", TAB_HOME) : getIntent().getIntExtra("tab", TAB_HOME);
 
         LinearLayout root = Ui.vbox(this);
         root.setBackgroundColor(p.bg);
@@ -115,8 +117,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Prefs.markActiveDay(this);
-        if (tab == TAB_HOME || tab == TAB_SAVED) show(tab, true);
-        else if (tab == TAB_LIBRARY && libAdapter != null) libAdapter.notifyDataSetChanged();
+        if (fresh) { fresh = false; return; }
+        if (tab == TAB_SAVED && savedAdapter != null) refreshSaved();
+        else if (tab == TAB_LIBRARY && libAdapter != null) libAdapter.set(QuoteData.search(Store.all(this), libQuery, libKind, libTag));
+        else refreshKeepScroll();
+    }
+
+    /** Bangun ulang Beranda/Atur (data bisa berubah di layar lain) tanpa kehilangan posisi gulir. */
+    private void refreshKeepScroll() {
+        View old = pages[tab];
+        int y = old instanceof ScrollView ? old.getScrollY() : 0;
+        show(tab, true);
+        View now = pages[tab];
+        if (y > 0 && now instanceof ScrollView) now.post(() -> now.scrollTo(0, y));
     }
 
     @Override
@@ -224,12 +237,14 @@ public class MainActivity extends Activity {
         int widgets = Widgets.ids(this).length;
         LinearLayout ws = Ui.card(this);
         if (widgets == 0) {
-            ws.addView(Ui.text(this, "Pasang widget di layar utama", 16, p.text, true));
-            ws.addView(Ui.body(this, "Satu ayat atau hadis sahih menyapa setiap kali kamu membuka HP."), Ui.lp(this, 4));
-            ws.addView(Ui.button(this, "Tambah widget", 0, v -> Widgets.requestPin(this)), Ui.lp(this, 12));
+            ws.setBackground(Ui.outline(p.surface, p.accent, 18, this));
+            ws.addView(Ui.text(this, "Langkah 1: pasang widget di layar utama", 16, p.text, true));
+            ws.addView(Ui.body(this, "Widget belum terpasang. Setelah dipasang, satu ayat atau hadis sahih menyapa setiap kali kamu membuka HP."), Ui.lp(this, 4));
+            ws.addView(Ui.button(this, "Pasang widget sekarang", 0, v -> Widgets.requestPin(this)), Ui.lp(this, 12));
+            ws.addView(Ui.caption(this, "Bila tidak ada yang muncul: tekan lama layar utama, pilih Widget, cari \"" + getString(R.string.app_name) + "\"."), Ui.lp(this, 8));
         } else {
-            ws.addView(Ui.row(this, R.drawable.ic_widget, widgets + " widget aktif", "Berganti " + triggerText().toLowerCase(Locale.ROOT)
-                    + (Engine.quietNow(this) ? " · mode tenang sedang aktif" : ""), v -> startActivity(new Intent(this, AppearanceActivity.class))));
+            ws.addView(Ui.row(this, R.drawable.ic_widget, widgets + " widget terpasang", "Berganti " + triggerText().toLowerCase(Locale.ROOT)
+                    + (Engine.quietNow(this) ? " · mode tenang sedang aktif" : "") + ". Ketuk untuk atur tampilan.", v -> startActivity(new Intent(this, AppearanceActivity.class))));
         }
         c.addView(ws, Ui.lp(this, 14));
 
@@ -244,7 +259,7 @@ public class MainActivity extends Activity {
         int total = Store.all(this).size();
         int seen = Math.min(total, Prefs.seen(this).size());
         stats.addView(stat(String.valueOf(Prefs.streak(this)), "hari beruntun"), Ui.weight(1, 0, this));
-        stats.addView(stat(seen + "/" + total, "putaran ini"), Ui.weight(1, 10, this));
+        stats.addView(stat(seen + "/" + total, "sudah tampil"), Ui.weight(1, 10, this));
         stats.addView(stat(String.valueOf(Prefs.set(this, "favs").size()), "favorit"), Ui.weight(1, 10, this));
         c.addView(stats, Ui.lp(this, 14));
 
@@ -309,11 +324,11 @@ public class MainActivity extends Activity {
         TextView src = Ui.text(this, "— " + q.source, 13, 0xFFE9C77B, true);
         h.addView(src, Ui.lp(this, 12));
         LinearLayout act = Ui.hbox(this);
-        act.addView(heroBtn(R.drawable.ic_next, "Ganti", v -> { Engine.change(this); show(TAB_HOME, true); }));
+        act.addView(heroBtn(R.drawable.ic_next, "Ganti", v -> { Engine.change(this); refreshKeepScroll(); }));
         boolean fav = Actions.isFav(this, q);
-        act.addView(heroBtn(fav ? R.drawable.ic_heart_fill : R.drawable.ic_heart, fav ? "Favorit ✓" : "Favorit", v -> { Actions.toggleFav(this, q); show(TAB_HOME, true); }));
+        act.addView(heroBtn(fav ? R.drawable.ic_heart_fill : R.drawable.ic_heart, fav ? "Favorit ✓" : "Favorit", v -> { Actions.toggleFav(this, q); refreshKeepScroll(); }));
         act.addView(heroBtn(R.drawable.ic_share, "Bagikan", v -> Actions.share(this, q)));
-        act.addView(heroBtn(R.drawable.ic_expand, "Buka", v -> Actions.open(this, q)));
+        act.addView(heroBtn(R.drawable.ic_expand, "Baca", v -> Actions.open(this, q)));
         h.addView(act, Ui.lp(this, 10));
         h.setOnClickListener(v -> Actions.open(this, q));
         return h;
@@ -327,7 +342,7 @@ public class MainActivity extends Activity {
         iv.setImageResource(icon);
         iv.setImageTintList(ColorStateList.valueOf(0xFFF3EFE2));
         b.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
-        TextView t = Ui.text(this, label, 11.5f, 0xCCF3EFE2, false);
+        TextView t = Ui.text(this, label, 12.5f, 0xE6F3EFE2, false);
         t.setGravity(Gravity.CENTER);
         b.addView(t, Ui.lp(this, 4));
         b.setBackground(Ui.ripple(this, Ui.round(0, 12, this), 12));
@@ -369,13 +384,13 @@ public class MainActivity extends Activity {
         head.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 6));
         head.addView(Ui.title(this, "Pustaka", 26));
         head.addView(Ui.caption(this, "Semua ayat dan hadis di aplikasi, lengkap dengan sumbernya."), Ui.lp(this, 2));
-        EditText search = Ui.search(this, "Cari kata, tema, atau sumber (mis. QS. Al-Baqarah)");
+        EditText search = Ui.search(this, "Cari kata, tema, atau surah");
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void afterTextChanged(Editable s) { libQuery = s.toString(); refreshLibrary(); }
         });
-        head.addView(search, Ui.lp(this, 14));
+        head.addView(Ui.searchBox(this, search), Ui.lp(this, 14));
         LinearLayout kinds = Ui.hbox(this);
         String[] kn = {"Semua", "Ayat", "Hadis"};
         TextView[] kc = new TextView[3];
@@ -396,7 +411,7 @@ public class MainActivity extends Activity {
         libCount = Ui.caption(this, "");
         head.addView(libCount, Ui.lp(this, 10));
         lv.addHeaderView(head, null, false);
-        libAdapter = new QuoteAdapter(this);
+        libAdapter = new QuoteAdapter(this, this::quoteMenu);
         lv.setAdapter(libAdapter);
         hookList(lv);
         buildTagChips();
@@ -431,7 +446,8 @@ public class MainActivity extends Activity {
     private void refreshLibrary() {
         List<Quotes.Quote> r = QuoteData.search(Store.all(this), libQuery, libKind, libTag);
         libAdapter.set(r);
-        libCount.setText(r.size() + " kutipan");
+        libCount.setText(r.isEmpty() ? "Tidak ada yang cocok. Coba kata lain, atau pilih \"Semua tema\"."
+                : r.size() + " kutipan · ketuk untuk membaca, ⋮ untuk simpan, pasang di widget, atau bagikan");
     }
 
     private ListView list() {
@@ -453,23 +469,28 @@ public class MainActivity extends Activity {
         lv.setOnItemLongClickListener((parent, v, pos, id) -> {
             Object o = parent.getItemAtPosition(pos);
             if (!(o instanceof Quotes.Quote)) return false;
-            Quotes.Quote q = (Quotes.Quote) o;
-            boolean fav = Actions.isFav(this, q), hid = Actions.isHidden(this, q);
-            String[] items = {fav ? "Hapus dari favorit" : "♡ Simpan ke favorit", "Pasang di widget", "Bagikan", "Salin",
-                    hid ? "Tampilkan lagi" : "Sembunyikan"};
-            Ui.dialog(this).setTitle(q.source).setItems(items, (d, w) -> {
-                switch (w) {
-                    case 0: Actions.toggleFav(this, q); break;
-                    case 1: Engine.show(this, q, true); Ui.toast(this, "Dipasang di widget"); break;
-                    case 2: Actions.share(this, q); break;
-                    case 3: Actions.copy(this, q); break;
-                    default: Actions.toggleHidden(this, q);
-                }
-                if (tab == TAB_SAVED) refreshSaved();
-                else if (libAdapter != null) libAdapter.set(QuoteData.search(Store.all(this), libQuery, libKind, libTag));
-            }).show();
+            quoteMenu((Quotes.Quote) o);
             return true;
         });
+    }
+
+    /** Menu cepat sebuah kutipan (tombol ⋮ atau tekan lama). */
+    private void quoteMenu(Quotes.Quote q) {
+        boolean fav = Actions.isFav(this, q), hid = Actions.isHidden(this, q);
+        String[] items = {"Baca layar penuh", fav ? "Hapus dari favorit" : "Simpan ke favorit", "Pasang di widget", "Bagikan", "Salin teks",
+                hid ? "Tampilkan lagi" : "Sembunyikan"};
+        Ui.dialog(this).setTitle(q.source).setItems(items, (d, w) -> {
+            switch (w) {
+                case 0: Actions.open(this, q); return;
+                case 1: Actions.toggleFav(this, q); break;
+                case 2: Engine.show(this, q, true); Ui.toast(this, Widgets.any(this) ? "Dipasang di widget" : "Disiapkan. Pasang widget agar tampil di layar utama."); break;
+                case 3: Actions.share(this, q); return;
+                case 4: Actions.copy(this, q); return;
+                default: Actions.toggleHidden(this, q);
+            }
+            if (tab == TAB_SAVED) refreshSaved();
+            else if (libAdapter != null) libAdapter.set(QuoteData.search(Store.all(this), libQuery, libKind, libTag));
+        }).show();
     }
 
     // ---------------- Koleksi ----------------
@@ -485,7 +506,7 @@ public class MainActivity extends Activity {
         savedEmpty.setPadding(Ui.dp(this, 12), Ui.dp(this, 28), Ui.dp(this, 12), Ui.dp(this, 12));
         head.addView(savedEmpty);
         lv.addHeaderView(head, null, false);
-        savedAdapter = new QuoteAdapter(this);
+        savedAdapter = new QuoteAdapter(this, this::quoteMenu);
         lv.setAdapter(savedAdapter);
         hookList(lv);
         refreshSaved();
@@ -501,8 +522,8 @@ public class MainActivity extends Activity {
         } else {
             HashSet<String> set = Prefs.set(this, savedMode == 0 ? "favs" : "hidden");
             for (Quotes.Quote q : Store.all(this)) if (set.contains(q.key())) out.add(q);
-            empty = savedMode == 0 ? "Belum ada favorit. Buka layar penuh sebuah kutipan lalu ketuk ♡ Favorit."
-                    : "Tidak ada kutipan yang disembunyikan. Di layar penuh, ketuk Sembunyikan untuk menyingkirkan kutipan yang tidak kamu inginkan.";
+            empty = savedMode == 0 ? "Belum ada favorit.\nKetuk ♡ Favorit di Beranda atau di layar penuh, atau tombol ⋮ di Pustaka."
+                    : "Tidak ada kutipan yang disembunyikan.\nKutipan yang kamu sembunyikan tidak akan muncul di widget, dan bisa dikembalikan dari sini.";
         }
         savedAdapter.set(out);
         savedEmpty.setText(out.isEmpty() ? empty : out.size() + " kutipan" + (savedMode == 1 ? " terakhir" : ""));
@@ -515,106 +536,95 @@ public class MainActivity extends Activity {
     private View settings() {
         LinearLayout c = Ui.vbox(this);
         c.addView(Ui.title(this, "Atur", 26));
+        c.addView(Ui.caption(this, "Ketuk topik untuk langsung ke bagiannya."), Ui.lp(this, 2));
+        LinearLayout jump = Ui.hbox(this);
+        c.addView(Ui.chipRow(this, jump), Ui.lp(this, 10));
+        ScrollView sv = scrollPage(c);
+        Map<String, View> anchors = new LinkedHashMap<>();
 
         // Widget
-        c.addView(Ui.section(this, "Widget"));
+        anchors.put("Widget", addSection(c, "Widget"));
         LinearLayout w = Ui.card(this);
-        w.addView(Ui.row(this, R.drawable.ic_widget, "Tambah widget ke layar utama", null, v -> Widgets.requestPin(this)));
-        w.addView(Ui.row(this, R.drawable.ic_palette, "Tampilan widget", "Tema, huruf, ukuran, transparansi, dan aksi ketuk", v -> startActivity(new Intent(this, AppearanceActivity.class))));
+        w.addView(Ui.row(this, R.drawable.ic_widget, "Pasang widget ke layar utama", Widgets.any(this) ? Widgets.ids(this).length + " widget sudah terpasang" : "Belum ada widget terpasang", v -> Widgets.requestPin(this)));
+        w.addView(Ui.row(this, R.drawable.ic_palette, "Tampilan widget", "Warna, huruf, ukuran teks, transparansi, dan aksi saat diketuk", v -> startActivity(new Intent(this, AppearanceActivity.class))));
         c.addView(w);
 
         // Pergantian
-        c.addView(Ui.section(this, "Kapan kutipan berganti"));
+        anchors.put("Pergantian", addSection(c, "Kapan kutipan berganti"));
         LinearLayout t = Ui.card(this);
         LinearLayout hoursBox = Ui.vbox(this), svcBox = Ui.vbox(this);
+        TextView trigNote = Ui.caption(this, "");
+        Runnable trigText = () -> trigNote.setText(triggerNote());
         t.addView(Ui.choices(this, new String[]{"Setiap layar menyala", "Setiap HP dibuka kuncinya", "Setiap beberapa jam", "Setiap hari baru"}, null,
                 Prefs.trigger(this), i -> {
                     Prefs.put(this, "trigger", i);
                     hoursBox.setVisibility(i == Prefs.TRIGGER_HOURS ? View.VISIBLE : View.GONE);
                     svcBox.setVisibility(i <= Prefs.TRIGGER_UNLOCK ? View.VISIBLE : View.GONE);
+                    trigText.run();
                     Engine.apply(this);
                 }));
-        hoursBox.addView(Ui.segmented(this, new String[]{"1 jam", "3 jam", "6 jam", "12 jam"}, Prefs.hoursIndex(this), i -> { Prefs.put(this, "hours_idx", i); Engine.apply(this); }), Ui.lp(this, 6));
+        hoursBox.addView(Ui.segmented(this, new String[]{"1 jam", "3 jam", "6 jam", "12 jam"}, Prefs.hoursIndex(this), i -> { Prefs.put(this, "hours_idx", i); trigText.run(); Engine.apply(this); }), Ui.lp(this, 6));
         hoursBox.setVisibility(Prefs.trigger(this) == Prefs.TRIGGER_HOURS ? View.VISIBLE : View.GONE);
         t.addView(hoursBox);
+        trigText.run();
+        t.addView(trigNote, Ui.lp(this, 8));
         svcBox.addView(Ui.divider(this));
-        svcBox.addView(Ui.switchRow(this, "Layanan layar aktif", "Layanan kecil dengan notifikasi minimal, hanya mendengarkan layar menyala. Tanpa polling. Bila dimatikan, kutipan berganti paling lambat tiap 3 jam.",
-                Prefs.serviceOn(this), v -> { Prefs.put(this, "service_on", v); Engine.apply(this); }));
+        svcBox.addView(Ui.switchRow(this, "Ganti tepat saat layar menyala", "Butuh satu notifikasi kecil di bilah status agar Android tidak menghentikannya. Bila dimatikan, kutipan tetap berganti paling lambat tiap 3 jam.",
+                Prefs.serviceOn(this), v -> { Prefs.put(this, "service_on", v); trigText.run(); Engine.apply(this); }));
         svcBox.setVisibility(Prefs.trigger(this) <= Prefs.TRIGGER_UNLOCK ? View.VISIBLE : View.GONE);
         t.addView(svcBox);
         t.addView(Ui.divider(this));
-        t.addView(Ui.button(this, "Ganti sekarang", 1, v -> { Engine.change(this); Ui.toast(this, "Kutipan diganti"); }));
+        t.addView(Ui.button(this, "Ganti kutipan sekarang", 1, v -> { Engine.change(this); Ui.toast(this, "Kutipan di widget diganti"); }));
         c.addView(t);
 
         // Isi kutipan
-        c.addView(Ui.section(this, "Isi kutipan"));
+        anchors.put("Isi", addSection(c, "Isi kutipan"));
         LinearLayout k = Ui.card(this);
-        k.addView(Ui.text(this, "Jenis", 15.5f, p.text, true));
-        k.addView(Ui.segmented(this, new String[]{"Campur", "Ayat saja", "Hadis saja"}, Prefs.kind(this), i -> { Prefs.put(this, "kind", i); Engine.change(this); }), Ui.lp(this, 8));
-        k.addView(Ui.divider(this));
-        k.addView(Ui.text(this, "Favorit", 15.5f, p.text, true));
-        k.addView(Ui.segmented(this, new String[]{"Biasa", "Lebih sering", "Hanya favorit"}, Prefs.favMode(this), i -> {
-            Prefs.put(this, "fav_mode", i);
-            if (i == Quotes.FAV_ONLY && Prefs.set(this, "favs").isEmpty()) Ui.toastLong(this, "Belum ada favorit. Simpan dengan tombol ♡ di layar penuh.");
+        k.addView(Ui.text(this, "Yang ditampilkan", 15.5f, p.text, true));
+        k.addView(Ui.segmented(this, new String[]{"Ayat dan hadis", "Ayat saja", "Hadis saja"}, Prefs.kind(this), i -> {
+            Prefs.put(this, "kind", i);
+            Engine.change(this);
+            Ui.toast(this, "Tersimpan. Widget langsung diganti.");
         }), Ui.lp(this, 8));
         k.addView(Ui.divider(this));
+        k.addView(Ui.text(this, "Kutipan favorit", 15.5f, p.text, true));
+        k.addView(Ui.segmented(this, new String[]{"Biasa", "Lebih sering", "Hanya favorit"}, Prefs.favMode(this), i -> {
+            Prefs.put(this, "fav_mode", i);
+            if (i == Quotes.FAV_ONLY && Prefs.set(this, "favs").isEmpty())
+                Ui.dialog(this).setTitle("Belum ada favorit")
+                        .setMessage("Widget tetap menampilkan semua kutipan sampai kamu menyimpan favorit. Simpan dengan tombol ♡ Favorit di Beranda atau di layar penuh.")
+                        .setPositiveButton("Mengerti", null).show();
+            else Ui.toast(this, "Tersimpan");
+        }), Ui.lp(this, 8));
+        k.addView(Ui.caption(this, "\"Lebih sering\" memunculkan favorit kira-kira 4 dari 10 kali."), Ui.lp(this, 6));
+        k.addView(Ui.divider(this));
         LinearLayout hijriBox = Ui.vbox(this);
-        k.addView(Ui.switchRow(this, "Sesuaikan dengan waktu dan hari", "Pagi, siang, sore, malam punya tema berbeda. Khusus Jumat, Senin-Kamis, Ramadan, dan 1-10 Zulhijah.",
+        k.addView(Ui.switchRow(this, "Sesuaikan dengan waktu dan hari", "Pagi, siang, sore, dan malam punya tema berbeda. Ada kutipan khusus hari Jumat, Senin-Kamis, Ramadan, dan 1-10 Zulhijah.",
                 Prefs.timeAware(this), v -> { Prefs.put(this, "time_aware", v); hijriBox.setVisibility(v ? View.VISIBLE : View.GONE); }));
         TextView hijriNow = Ui.caption(this, "");
-        Runnable hijriText = () -> hijriNow.setText("Hari ini: " + Occasions.hijriText(LocalDate.now(), Prefs.hijriOffset(this)) + " (perkiraan Umm al-Qura).");
+        Runnable hijriText = () -> hijriNow.setText("Hari ini menurut aplikasi: " + Occasions.hijriText(LocalDate.now(), Prefs.hijriOffset(this)) + ". Geser bila berbeda dengan kalender di tempatmu.");
         hijriText.run();
-        hijriBox.addView(Ui.slider(this, "Geser tanggal Hijriah", -2, 2, Prefs.hijriOffset(this),
-                v -> (v > 0 ? "+" : "") + v + " hari", v -> { Prefs.put(this, "hijri_offset", v); hijriText.run(); }, null), Ui.lp(this, 8));
+        hijriBox.addView(Ui.slider(this, "Koreksi tanggal Hijriah", -2, 2, Prefs.hijriOffset(this),
+                v -> v == 0 ? "tanpa koreksi" : (v > 0 ? "+" : "") + v + " hari", v -> { Prefs.put(this, "hijri_offset", v); hijriText.run(); }, null), Ui.lp(this, 8));
         hijriBox.addView(hijriNow);
         hijriBox.setVisibility(Prefs.timeAware(this) ? View.VISIBLE : View.GONE);
         k.addView(hijriBox);
         k.addView(Ui.divider(this));
-        k.addView(Ui.row(this, R.drawable.ic_tag, "Kelola tema", themesSummary(), v -> startActivity(new Intent(this, ThemesActivity.class))));
+        k.addView(Ui.row(this, R.drawable.ic_tag, "Pilih tema kutipan", themesSummary(), v -> startActivity(new Intent(this, ThemesActivity.class))));
         c.addView(k);
 
-        // Tampilan aplikasi
-        c.addView(Ui.section(this, "Tampilan aplikasi"));
-        LinearLayout a = Ui.card(this);
-        a.addView(Ui.text(this, "Tema aplikasi", 15.5f, p.text, true));
-        a.addView(Ui.segmented(this, new String[]{"Ikuti sistem", "Terang", "Gelap"}, Prefs.appTheme(this), i -> {
-            Prefs.put(this, "app_theme", i);
-            recreate();
-        }), Ui.lp(this, 8));
-        a.addView(Ui.divider(this));
-        a.addView(Ui.text(this, "Huruf Arab di layar penuh", 15.5f, p.text, true));
-        a.addView(Ui.choices(this, new String[]{"Amiri Quran (rasm mushaf)", "Amiri", "Bawaan sistem"},
-                new android.graphics.Typeface[]{Ui.font(this, 5), Ui.font(this, 6), Ui.font(this, 7)}, Prefs.arabFont(this), i -> Prefs.put(this, "arab_font", i)), Ui.lp(this, 4));
-        a.addView(Ui.divider(this));
-        a.addView(Ui.switchRow(this, "Tampilkan teks Latin ayat di layar penuh", null, Prefs.b(this, "latin", true), v -> Prefs.put(this, "latin", v)));
-        c.addView(a);
-
-        // Mode tenang
-        c.addView(Ui.section(this, "Mode tenang malam"));
-        LinearLayout q = Ui.card(this);
-        LinearLayout quietBox = Ui.vbox(this);
-        q.addView(Ui.switchRow(this, "Aktifkan jam tidur", "Selama jam tidur kutipan tidak berganti sendiri, dan layar penuh dibuat redup dengan warna lembut agar tidak menyilaukan.",
-                Prefs.b(this, "quiet_on", false), v -> { Prefs.put(this, "quiet_on", v); quietBox.setVisibility(v ? View.VISIBLE : View.GONE); }));
-        quietBox.addView(Ui.text(this, "Mulai", 14, p.text2, true), Ui.lp(this, 8));
-        quietBox.addView(Ui.segmented(this, hours(QUIET_START), indexOf(QUIET_START, Prefs.i(this, "quiet_start", 22), 2), i -> Prefs.put(this, "quiet_start", QUIET_START[i])), Ui.lp(this, 6));
-        quietBox.addView(Ui.text(this, "Selesai", 14, p.text2, true), Ui.lp(this, 12));
-        quietBox.addView(Ui.segmented(this, hours(QUIET_END), indexOf(QUIET_END, Prefs.i(this, "quiet_end", 4), 1), i -> Prefs.put(this, "quiet_end", QUIET_END[i])), Ui.lp(this, 6));
-        quietBox.setVisibility(Prefs.b(this, "quiet_on", false) ? View.VISIBLE : View.GONE);
-        q.addView(quietBox);
-        c.addView(q);
-
         // Pengingat harian
-        c.addView(Ui.section(this, "Pengingat harian"));
+        anchors.put("Pengingat", addSection(c, "Pengingat harian"));
         LinearLayout d = Ui.card(this);
         LinearLayout dailyBox = Ui.vbox(this);
-        d.addView(Ui.switchRow(this, "Kirim satu kutipan sebagai notifikasi", "Opsional, bawaan mati. Kutipan widget diganti pada jam pilihan lalu dikirim sebagai notifikasi, dengan tombol Favorit dan Bagikan.",
+        d.addView(Ui.switchRow(this, "Kirim satu kutipan lewat notifikasi", "Bawaan mati. Pada jam pilihan, kutipan widget diganti lalu dikirim sebagai notifikasi tanpa suara, dengan tombol Favorit dan Bagikan.",
                 Prefs.b(this, "daily_on", false), v -> {
                     Prefs.put(this, "daily_on", v);
                     dailyBox.setVisibility(v ? View.VISIBLE : View.GONE);
-                    if (v) askNotifications();
+                    if (v && !askNotifications()) Ui.toast(this, "Pengingat aktif setiap " + Ui.hhmm(Prefs.i(this, "daily_hour", 6)));
                     Engine.applyDaily(this);
                 }));
-        dailyBox.addView(Ui.text(this, "Jam", 14, p.text2, true), Ui.lp(this, 8));
+        dailyBox.addView(Ui.text(this, "Jam kirim", 14, p.text2, true), Ui.lp(this, 8));
         LinearLayout hrs = Ui.hbox(this);
         TextView[] hc = new TextView[DAILY_HOURS.length];
         int curH = Prefs.i(this, "daily_hour", 6);
@@ -624,6 +634,7 @@ public class MainActivity extends Activity {
                 Prefs.put(this, "daily_hour", DAILY_HOURS[idx]);
                 for (int j = 0; j < hc.length; j++) Ui.styleChip(hc[j], j == idx);
                 Engine.applyDaily(this);
+                Ui.toast(this, "Pengingat dikirim setiap " + Ui.hhmm(DAILY_HOURS[idx]));
             });
             hrs.addView(hc[i], Ui.wrap(this, i == 0 ? 0 : 8));
         }
@@ -638,66 +649,151 @@ public class MainActivity extends Activity {
                         }), Ui.lp(this, 8));
             }
         }
-        dailyBox.addView(Ui.button(this, "Kirim contoh sekarang", 2, v -> {
-            askNotifications();
-            new Thread(() -> DailyReceiver.post(this, Engine.current(this))).start();
-        }), Ui.lp(this, 6));
+        if (!notificationsAllowed()) {
+            dailyBox.addView(Ui.row(this, R.drawable.ic_notif, "Notifikasi aplikasi ini mati", "Ketuk untuk mengizinkan, agar pengingat bisa tampil.", v -> openNotificationSettings()), Ui.lp(this, 8));
+        }
+        dailyBox.addView(Ui.button(this, "Coba kirim contoh sekarang", 2, v -> sendSample()), Ui.lp(this, 6));
         dailyBox.setVisibility(Prefs.b(this, "daily_on", false) ? View.VISIBLE : View.GONE);
         d.addView(dailyBox);
         c.addView(d);
 
+        // Mode tenang
+        anchors.put("Mode tenang", addSection(c, "Mode tenang malam"));
+        LinearLayout q = Ui.card(this);
+        LinearLayout quietBox = Ui.vbox(this);
+        q.addView(Ui.switchRow(this, "Aktifkan jam tidur", "Selama jam tidur kutipan tidak berganti sendiri, dan layar penuh dibuat redup agar tidak menyilaukan.",
+                Prefs.b(this, "quiet_on", false), v -> { Prefs.put(this, "quiet_on", v); quietBox.setVisibility(v ? View.VISIBLE : View.GONE); }));
+        quietBox.addView(Ui.text(this, "Mulai pukul", 14, p.text2, true), Ui.lp(this, 8));
+        quietBox.addView(Ui.segmented(this, hours(QUIET_START), indexOf(QUIET_START, Prefs.i(this, "quiet_start", 22), 2), i -> Prefs.put(this, "quiet_start", QUIET_START[i])), Ui.lp(this, 6));
+        quietBox.addView(Ui.text(this, "Selesai pukul", 14, p.text2, true), Ui.lp(this, 12));
+        quietBox.addView(Ui.segmented(this, hours(QUIET_END), indexOf(QUIET_END, Prefs.i(this, "quiet_end", 4), 1), i -> Prefs.put(this, "quiet_end", QUIET_END[i])), Ui.lp(this, 6));
+        quietBox.setVisibility(Prefs.b(this, "quiet_on", false) ? View.VISIBLE : View.GONE);
+        q.addView(quietBox);
+        c.addView(q);
+
+        // Tampilan aplikasi
+        anchors.put("Tampilan", addSection(c, "Tampilan aplikasi"));
+        LinearLayout a = Ui.card(this);
+        a.addView(Ui.text(this, "Warna aplikasi", 15.5f, p.text, true));
+        a.addView(Ui.segmented(this, new String[]{"Ikuti HP", "Terang", "Gelap"}, Prefs.appTheme(this), i -> {
+            Prefs.put(this, "app_theme", i);
+            recreate();
+        }), Ui.lp(this, 8));
+        a.addView(Ui.divider(this));
+        a.addView(Ui.text(this, "Huruf Arab di layar penuh", 15.5f, p.text, true));
+        a.addView(Ui.choices(this, new String[]{"Amiri Quran (seperti mushaf)", "Amiri", "Bawaan HP"},
+                new android.graphics.Typeface[]{Ui.font(this, 5), Ui.font(this, 6), Ui.font(this, 7)}, Prefs.arabFont(this), i -> { Prefs.put(this, "arab_font", i); Ui.toast(this, "Tersimpan"); }), Ui.lp(this, 4));
+        a.addView(Ui.divider(this));
+        a.addView(Ui.switchRow(this, "Tampilkan cara baca Latin ayat", "Di layar penuh, di bawah teks Arab", Prefs.b(this, "latin", true), v -> Prefs.put(this, "latin", v)));
+        c.addView(a);
+
         // Bagikan
-        c.addView(Ui.section(this, "Bagikan"));
+        anchors.put("Bagikan", addSection(c, "Saat membagikan"));
         LinearLayout s = Ui.card(this);
         s.addView(Ui.choices(this, new String[]{"Tanya setiap kali (teks atau gambar)", "Selalu teks saja", "Selalu dengan gambar"}, null,
-                Prefs.i(this, "share_mode", 0), i -> Prefs.put(this, "share_mode", i)));
+                Prefs.i(this, "share_mode", 0), i -> { Prefs.put(this, "share_mode", i); Ui.toast(this, "Tersimpan"); }));
         s.addView(Ui.caption(this, "Gambar tersedia dalam ukuran Feed 4:5, Story 9:16, dan Persegi, dengan tujuh pilihan latar."), Ui.lp(this, 4));
         c.addView(s);
 
-        // Baterai
-        c.addView(Ui.section(this, "Agar tidak dimatikan sistem"));
-        LinearLayout bt = Ui.card(this);
-        bt.addView(Ui.row(this, R.drawable.ic_battery, Actions.batteryFree(this) ? "Baterai: tidak dibatasi ✓" : "Buka pengaturan baterai",
-                "Set baterai aplikasi ke \"Tidak dibatasi\". Di Xiaomi/Oppo/Vivo aktifkan juga \"Mulai otomatis\".", v -> Actions.batterySettings(this)));
-        c.addView(bt);
-
-        // Cadangan
-        c.addView(Ui.section(this, "Cadangan"));
+        // Perawatan
+        anchors.put("Cadangan", addSection(c, "Cadangan data"));
         LinearLayout bk = Ui.card(this);
-        bk.addView(Ui.body(this, "Favorit, kutipan disembunyikan, tema, dan pengaturan disimpan sebagai teks. Simpan teksnya di catatan, kirim ke diri sendiri, atau simpan sebagai berkas."));
+        bk.addView(Ui.body(this, "Simpan favorit, kutipan tersembunyi, tema, dan pengaturan, agar tidak hilang saat ganti HP atau pasang ulang."));
         LinearLayout r1 = Ui.hbox(this);
-        r1.addView(Ui.button(this, "Ekspor teks", 1, v -> exportText()), Ui.weight(1, 0, this));
-        r1.addView(Ui.button(this, "Simpan berkas", 1, v -> exportFile()), Ui.weight(1, 10, this));
+        r1.addView(Ui.button(this, "Simpan cadangan", 0, v -> exportFile()), Ui.weight(1, 0, this));
+        r1.addView(Ui.button(this, "Pulihkan", 1, v -> importFile()), Ui.weight(1, 10, this));
         bk.addView(r1, Ui.lp(this, 12));
+        bk.addView(Ui.caption(this, "Tanpa berkas? Salin cadangan sebagai teks (mis. kirim ke WhatsApp sendiri), lalu tempel saat memulihkan."), Ui.lp(this, 12));
         LinearLayout r2 = Ui.hbox(this);
-        r2.addView(Ui.button(this, "Impor dari papan klip", 1, v -> importClipboard()), Ui.weight(1, 0, this));
-        r2.addView(Ui.button(this, "Buka berkas", 1, v -> importFile()), Ui.weight(1, 10, this));
-        bk.addView(r2, Ui.lp(this, 10));
+        r2.addView(Ui.button(this, "Salin sebagai teks", 2, v -> exportText()), Ui.weight(1, 0, this));
+        r2.addView(Ui.button(this, "Tempel teks", 2, v -> importClipboard()), Ui.weight(1, 10, this));
+        bk.addView(r2, Ui.lp(this, 4));
         c.addView(bk);
 
-        // Pembaruan
-        c.addView(Ui.section(this, "Pembaruan"));
+        c.addView(addSection(c, "Agar widget tidak dimatikan HP"));
+        LinearLayout bt = Ui.card(this);
+        boolean free = Actions.batteryFree(this);
+        bt.addView(Ui.row(this, R.drawable.ic_battery, free ? "Baterai: tidak dibatasi ✓" : "Atur baterai aplikasi",
+                free ? "Sudah benar. Di Xiaomi/Oppo/Vivo pastikan juga \"Mulai otomatis\" aktif." : "Pilih \"Tidak dibatasi\". Di Xiaomi/Oppo/Vivo aktifkan juga \"Mulai otomatis\".", v -> Actions.batterySettings(this)));
+        c.addView(bt);
+
+        anchors.put("Pembaruan", addSection(c, "Pembaruan"));
         LinearLayout up = Ui.card(this);
-        up.addView(Ui.switchRow(this, "Periksa pembaruan otomatis", "Hanya saat aplikasi dibuka, paling sering sekali per 12 jam. Tanpa layanan latar.",
-                Prefs.b(this, "auto_update", true), v -> Prefs.put(this, "auto_update", v)));
-        up.addView(Ui.divider(this));
-        up.addView(Ui.row(this, R.drawable.ic_download, "Periksa sekarang", "Versi terpasang " + Updates.versionName(this), v -> {
+        up.addView(Ui.row(this, R.drawable.ic_download, "Periksa pembaruan sekarang", "Versi terpasang " + Updates.versionName(this), v -> {
             Ui.toast(this, "Memeriksa…");
             Updates.check(this, r -> {
+                if (isFinishing()) return;
                 if (r instanceof Updater.Info) Updates.showDialog(this, (Updater.Info) r);
                 else if (r == null) Ui.toast(this, "Sudah versi terbaru.");
-                else Ui.toastLong(this, "Gagal memeriksa: " + r);
+                else Ui.toastLong(this, "Gagal memeriksa. Pastikan internet menyala, lalu coba lagi.");
             });
         }));
+        up.addView(Ui.divider(this));
+        up.addView(Ui.switchRow(this, "Periksa otomatis", "Hanya saat aplikasi dibuka, paling sering sekali per 12 jam.",
+                Prefs.b(this, "auto_update", true), v -> Prefs.put(this, "auto_update", v)));
         c.addView(up);
 
         // Lainnya
-        c.addView(Ui.section(this, "Lainnya"));
+        anchors.put("Bantuan", addSection(c, "Bantuan dan info"));
         LinearLayout o = Ui.card(this);
-        o.addView(Ui.row(this, R.drawable.ic_help, "Cara pakai", null, v -> startActivity(new Intent(this, HelpActivity.class))));
+        o.addView(Ui.row(this, R.drawable.ic_help, "Cara pakai", "Panduan singkat langkah demi langkah", v -> startActivity(new Intent(this, HelpActivity.class))));
         o.addView(Ui.row(this, R.drawable.ic_info, "Tentang", "Sumber data, metode verifikasi, dan lisensi", v -> startActivity(new Intent(this, AboutActivity.class))));
         c.addView(o);
-        return scrollPage(c);
+
+        int i = 0;
+        for (Map.Entry<String, View> e : anchors.entrySet()) {
+            View target = e.getValue();
+            jump.addView(Ui.chip(this, e.getKey(), false, v -> sv.smoothScrollTo(0, Math.max(0, target.getTop() - Ui.dp(this, 8)))), Ui.wrap(this, i++ == 0 ? 0 : 8));
+        }
+        return sv;
+    }
+
+    private View addSection(LinearLayout c, String title) {
+        TextView t = Ui.section(this, title);
+        c.addView(t);
+        return t;
+    }
+
+    private String triggerNote() {
+        switch (Prefs.trigger(this)) {
+            case Prefs.TRIGGER_UNLOCK:
+            case Prefs.TRIGGER_SCREEN:
+                return Prefs.serviceOn(this) ? "Paling terasa, tapi memakai sedikit baterai untuk layanan kecil."
+                        : "Layanan dimatikan: kutipan berganti paling lambat tiap 3 jam.";
+            case Prefs.TRIGGER_HOURS: return "Hemat baterai. Kutipan berganti kira-kira tiap " + Prefs.hours(this) + " jam (Android bisa menggeser sedikit).";
+            default: return "Paling hemat. Satu kutipan untuk seharian, berganti setelah tengah malam.";
+        }
+    }
+
+    private boolean notificationsAllowed() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
+        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        return nm == null || nm.areNotificationsEnabled();
+    }
+
+    private void openNotificationSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (Exception e) {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        }
+    }
+
+    private void sendSample() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingSample = true;
+            askNotifications();
+            return;
+        }
+        if (!notificationsAllowed()) {
+            Ui.toastLong(this, "Notifikasi aplikasi ini dimatikan. Izinkan dulu di pengaturan HP.");
+            openNotificationSettings();
+            return;
+        }
+        Quotes.Quote cur = Engine.current(this);
+        new Thread(() -> DailyReceiver.post(getApplicationContext(), cur)).start();
+        Ui.toast(this, "Contoh dikirim. Tarik bilah notifikasi ke bawah.");
     }
 
     private String themesSummary() {
@@ -716,10 +812,27 @@ public class MainActivity extends Activity {
         return def;
     }
 
-    void askNotifications() {
+    /** Minta izin notifikasi bila perlu. True bila dialog izin ditampilkan. */
+    boolean askNotifications() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            return true;
         }
+        return false;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code != REQ_NOTIF) return;
+        boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+        if (ok) {
+            if (pendingSample) sendSample();
+            else if (Prefs.b(this, "daily_on", false)) Ui.toast(this, "Pengingat aktif setiap " + Ui.hhmm(Prefs.i(this, "daily_hour", 6)));
+        } else {
+            Ui.toastLong(this, "Izin notifikasi ditolak, jadi pengingat tidak bisa tampil. Bisa diizinkan nanti dari menu Atur.");
+        }
+        pendingSample = false;
+        if (tab == TAB_SETTINGS) refreshKeepScroll();
     }
 
     // ---------------- Cadangan ----------------
@@ -751,13 +864,13 @@ public class MainActivity extends Activity {
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         ClipData cd = cm.getPrimaryClip();
         String text = cd != null && cd.getItemCount() > 0 && cd.getItemAt(0).getText() != null ? cd.getItemAt(0).getText().toString() : "";
-        if (text.trim().isEmpty()) { Ui.toastLong(this, "Papan klip kosong. Salin dulu teks cadangan."); return; }
+        if (text.trim().isEmpty()) { Ui.toastLong(this, "Belum ada teks yang disalin. Salin dulu teks cadangan (misalnya dari chat WhatsApp), lalu ketuk Tempel teks."); return; }
         confirmImport(text);
     }
 
     private void confirmImport(String text) {
         Ui.dialog(this).setTitle("Pulihkan cadangan?")
-                .setMessage("Favorit dan kutipan tersembunyi akan digabung. Pengaturan lain akan ditimpa.")
+                .setMessage("Favorit dan kutipan tersembunyi akan digabung dengan yang sekarang. Pengaturan lain diganti dengan isi cadangan.")
                 .setPositiveButton("Pulihkan", (d, w) -> {
                     try {
                         Ui.toastLong(this, Backup.importFrom(this, text));

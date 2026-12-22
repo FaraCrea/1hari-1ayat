@@ -22,7 +22,11 @@ public final class Actions {
 
     public static boolean toggleHidden(Context c, Quotes.Quote q) {
         boolean on = Prefs.toggle(c, "hidden", q.key());
-        Ui.toast(c, on ? "Kutipan ini tidak akan muncul lagi" : "Kutipan ditampilkan lagi");
+        if (on && q.index == Prefs.i(c, "last_index", -1) && Engine.change(c) != null) {
+            Ui.toastLong(c, "Disembunyikan. Widget diganti ke kutipan lain.");
+        } else {
+            Ui.toast(c, on ? "Kutipan ini tidak akan muncul lagi" : "Kutipan ditampilkan lagi");
+        }
         return on;
     }
 

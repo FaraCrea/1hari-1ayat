@@ -274,6 +274,7 @@ public final class Ui {
         t.setTextColor(on ? p.onAccent : p.text2);
         t.setTypeface(body(c), on ? Typeface.BOLD : Typeface.NORMAL);
         t.setBackground(ripple(c, on ? round(p.accent, 16, c) : outline(p.surface, p.line, 16, c), 16));
+        t.setSelected(on);
     }
 
     /** Baris berlabel yang bisa diketuk, dengan teks kecil di bawah dan tanda panah. */
@@ -354,6 +355,8 @@ public final class Ui {
                 items[i].setTextColor(on2 ? p.onAccent : p.text2);
                 items[i].setTypeface(body(c), on2 ? Typeface.BOLD : Typeface.NORMAL);
                 items[i].setBackground(on2 ? round(p.accent, 11, c) : null);
+                items[i].setSelected(on2);
+                items[i].setContentDescription(opts[i] + (on2 ? ", dipilih" : ""));
             }
         };
         for (int i = 0; i < opts.length; i++) {
@@ -381,6 +384,7 @@ public final class Ui {
                 boolean on2 = i == cur[0];
                 items[i].setText((on2 ? "◉  " : "○  ") + opts[i]);
                 items[i].setTextColor(on2 ? p.text : p.text2);
+                items[i].setContentDescription(opts[i] + (on2 ? ", dipilih" : ""));
             }
         };
         for (int i = 0; i < opts.length; i++) {
@@ -432,16 +436,62 @@ public final class Ui {
         e.setHint(hint);
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT);
+        e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         e.setTextColor(p.text);
         e.setHintTextColor(p.muted);
         e.setTextSize(15);
         e.setTypeface(body(c));
         e.setBackground(outline(p.surface, p.line, 24, c));
-        e.setPadding(dp(c, 18), dp(c, 12), dp(c, 18), dp(c, 12));
+        e.setPadding(dp(c, 18), dp(c, 12), dp(c, 48), dp(c, 12));
         e.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0);
         e.setCompoundDrawablePadding(dp(c, 10));
         e.setCompoundDrawableTintList(ColorStateList.valueOf(p.muted));
+        e.setOnEditorActionListener((v, id, ev) -> { hideKeyboard(v); return true; });
         return e;
+    }
+
+    /** Kolom cari dengan tombol hapus (x) yang muncul saat ada teks. */
+    public static FrameLayout searchBox(Context c, EditText e) {
+        Pal p = pal(c);
+        FrameLayout f = new FrameLayout(c);
+        f.addView(e, new FrameLayout.LayoutParams(-1, -2));
+        android.widget.ImageView x = new android.widget.ImageView(c);
+        x.setImageResource(R.drawable.ic_close);
+        x.setImageTintList(ColorStateList.valueOf(p.muted));
+        int pad = dp(c, 12);
+        x.setPadding(pad, pad, pad, pad);
+        x.setBackground(ripple(c, round(0, 22, c), 22));
+        x.setContentDescription("Hapus pencarian");
+        x.setVisibility(View.GONE);
+        x.setOnClickListener(v -> { e.setText(""); hideKeyboard(e); });
+        f.addView(x, frame(dp(c, 46), dp(c, 46), Gravity.END | Gravity.CENTER_VERTICAL));
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int d) {}
+            @Override public void afterTextChanged(android.text.Editable s) { x.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE); }
+        });
+        return f;
+    }
+
+    public static void hideKeyboard(View v) {
+        android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(v.getWindowToken(), 0);
+        v.clearFocus();
+    }
+
+    /** Bilah tombol tetap di bawah layar Ui.page (tidak ikut tergulir). */
+    public static LinearLayout bottomBar(Activity a, LinearLayout pageContent) {
+        Pal p = pal(a);
+        LinearLayout root = (LinearLayout) pageContent.getParent().getParent();
+        View line = new View(a);
+        line.setBackgroundColor(p.line);
+        root.addView(line, new LinearLayout.LayoutParams(-1, Math.max(1, dp(a, 0.6f))));
+        LinearLayout bar = hbox(a);
+        bar.setBackgroundColor(p.surface);
+        bar.setPadding(dp(a, 18), dp(a, 10), dp(a, 18), dp(a, 12));
+        root.addView(bar);
+        return bar;
     }
 
     public static HorizontalScrollView chipRow(Context c, LinearLayout inner) {

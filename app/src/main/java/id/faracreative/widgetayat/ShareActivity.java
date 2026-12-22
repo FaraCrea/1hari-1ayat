@@ -31,6 +31,7 @@ public class ShareActivity extends Activity {
     private TextView textPreview;
     private int token;
     private View saveBtn;
+    private boolean busy;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -97,13 +98,12 @@ public class ShareActivity extends Activity {
         imageOptions.addView(card, Ui.lp(this, 14));
         c.addView(imageOptions);
 
-        LinearLayout btns = Ui.hbox(this);
+        LinearLayout btns = Ui.bottomBar(this, c);
         TextView save = Ui.button(this, "Simpan ke galeri", 1, v -> save());
         saveBtn = save;
         TextView share = Ui.button(this, "Bagikan", 0, v -> share());
         btns.addView(save, Ui.weight(1, 0, this));
         btns.addView(share, Ui.weight(1, 10, this));
-        c.addView(btns, Ui.lp(this, 20));
         sync();
     }
 
@@ -143,6 +143,8 @@ public class ShareActivity extends Activity {
 
     private void share() {
         if (!image) { Actions.shareText(this, quote); return; }
+        if (busy) return;
+        busy = true;
         hint.setText("Menyiapkan gambar…");
         ShareRenderer.Opts copy = copy();
         new Thread(() -> {
@@ -160,9 +162,9 @@ public class ShareActivity extends Activity {
                         .putExtra(Intent.EXTRA_TEXT, quote.source)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 i.setClipData(android.content.ClipData.newRawUri("", u));
-                runOnUiThread(() -> { hint.setText(""); startActivity(Intent.createChooser(i, "Bagikan gambar")); });
+                runOnUiThread(() -> { busy = false; hint.setText(""); startActivity(Intent.createChooser(i, "Bagikan gambar")); });
             } catch (Exception e) {
-                runOnUiThread(() -> Ui.toastLong(this, "Gagal membuat gambar: " + e.getMessage()));
+                runOnUiThread(() -> { busy = false; hint.setText(""); Ui.toastLong(this, "Gagal membuat gambar. Coba lagi."); });
             }
         }, "share-full").start();
     }
@@ -172,6 +174,8 @@ public class ShareActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 5);
             return;
         }
+        if (busy) return;
+        busy = true;
         hint.setText("Menyimpan…");
         ShareRenderer.Opts copy = copy();
         new Thread(() -> {
@@ -196,15 +200,17 @@ public class ShareActivity extends Activity {
                 bmp.recycle();
                 msg = "Tersimpan di Galeri › Pictures › 1 Hari 1 Ayat";
             } catch (Exception e) {
-                msg = "Gagal menyimpan: " + e.getMessage();
+                msg = "Gagal menyimpan gambar. Pastikan memori HP tidak penuh, lalu coba lagi.";
             }
             String m = msg;
-            runOnUiThread(() -> { hint.setText(""); Ui.toastLong(this, m); });
+            runOnUiThread(() -> { busy = false; hint.setText(""); Ui.toastLong(this, m); });
         }, "share-save").start();
     }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
-        if (code == 5 && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) save();
+        if (code != 5) return;
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) save();
+        else Ui.toastLong(this, "Izin penyimpanan ditolak, gambar tidak bisa disimpan. Kamu tetap bisa Bagikan.");
     }
 }

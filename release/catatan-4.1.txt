@@ -1,0 +1,12 @@
+Versi 4.1. Lebih mudah dipakai. Data 681 ayat dan hadis beserta sumbernya tidak diubah.
+
+- Pembuka baru: tombol "Pasang widget sekarang" langsung di layar pertama.
+- Beranda: ajakan pasang widget lebih jelas bila widget belum ada, posisi gulir tidak lagi melompat ke atas.
+- Pustaka dan Koleksi: tombol ⋮ di setiap kutipan untuk simpan, pasang di widget, bagikan, salin, atau sembunyikan. Kolom cari punya tombol hapus.
+- Atur: disusun ulang dari yang paling sering dipakai, dengan pintasan topik di atas dan bahasa yang lebih sederhana.
+- Cadangan: cukup "Simpan cadangan" dan "Pulihkan", cara lewat teks tetap ada.
+- Pengingat harian: tombol coba kirim contoh kini meminta izin dulu dan memberi tahu hasilnya, ada peringatan bila notifikasi dimatikan.
+- Menyembunyikan kutipan yang sedang tampil langsung mengganti isi widget.
+- Bagikan: tombol Simpan dan Bagikan selalu terlihat di bawah layar, tidak bisa terketuk dua kali.
+- Tampilan widget: tombol kembalikan tampilan awal.
+- Perbaikan teks panduan dan pesan galat yang lebih mudah dimengerti.

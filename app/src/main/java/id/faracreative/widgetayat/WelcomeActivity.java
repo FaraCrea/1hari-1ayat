@@ -40,13 +40,11 @@ public class WelcomeActivity extends Activity {
         c.addView(point(R.drawable.ic_share, "Siap dibagikan", "Jadikan gambar untuk Feed, Story, atau Status dalam satu ketukan."), Ui.lp(this, 14));
         android.view.View space = new android.view.View(this);
         c.addView(space, new LinearLayout.LayoutParams(1, 0, 1));
-        TextView start = Ui.button(this, "Mulai", 0, v -> {
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-            } else finish();
-        });
-        c.addView(start, Ui.lp(this, 28));
-        c.addView(Ui.button(this, "Lihat cara pakai", 2, v -> { startActivity(new Intent(this, HelpActivity.class)); finish(); }), Ui.lp(this, 6));
+        c.addView(Ui.caption(this, "Langkah pertama: pasang widget di layar utama. Hanya satu ketukan."), Ui.lp(this, 28));
+        TextView start = Ui.button(this, "Pasang widget sekarang", 0, v -> { Widgets.requestPin(this); finish(); });
+        c.addView(start, Ui.lp(this, 10));
+        c.addView(Ui.button(this, "Nanti saja, lihat aplikasi dulu", 1, v -> finish()), Ui.lp(this, 8));
+        c.addView(Ui.button(this, "Lihat cara pakai", 2, v -> { startActivity(new Intent(this, HelpActivity.class)); finish(); }), Ui.lp(this, 4));
         sv.addView(c);
         setContentView(sv);
     }
@@ -67,10 +65,5 @@ public class WelcomeActivity extends Activity {
         col.addView(Ui.body(this, body), Ui.lp(this, 2));
         r.addView(col, Ui.weight(1, 14, this));
         return r;
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
-        finish();
     }
 }

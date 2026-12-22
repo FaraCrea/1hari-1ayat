@@ -18,9 +18,11 @@ final class QuoteAdapter extends BaseAdapter {
     private final Context c;
     private List<Quotes.Quote> items = new ArrayList<>();
     private Set<String> favs;
+    private final java.util.function.Consumer<Quotes.Quote> onMore;
 
-    QuoteAdapter(Context c) {
+    QuoteAdapter(Context c, java.util.function.Consumer<Quotes.Quote> onMore) {
         this.c = c;
+        this.onMore = onMore;
         favs = Prefs.set(c, "favs");
     }
 
@@ -34,7 +36,7 @@ final class QuoteAdapter extends BaseAdapter {
     @Override public Quotes.Quote getItem(int i) { return items.get(i); }
     @Override public long getItemId(int i) { return items.get(i).index; }
 
-    private static final class Holder { TextView tag, text, src; }
+    private static final class Holder { TextView tag, text, src; android.widget.ImageView more; }
 
     @Override
     public View getView(int pos, View v, ViewGroup parent) {
@@ -55,8 +57,21 @@ final class QuoteAdapter extends BaseAdapter {
             h.src = Ui.text(c, "", 12.5f, p.muted, true);
             h.src.setMaxLines(1);
             h.src.setEllipsize(TextUtils.TruncateAt.END);
-            card.addView(h.tag);
-            card.addView(h.text, Ui.lp(c, 6));
+            h.more = new android.widget.ImageView(c);
+            h.more.setImageResource(R.drawable.ic_more);
+            h.more.setImageTintList(android.content.res.ColorStateList.valueOf(p.muted));
+            int mp = Ui.dp(c, 8);
+            h.more.setPadding(mp, mp, mp, mp);
+            h.more.setBackground(Ui.ripple(c, Ui.round(0, 20, c), 20));
+            h.more.setFocusable(false);
+            h.more.setContentDescription("Menu kutipan");
+            LinearLayout top = Ui.hbox(c);
+            top.addView(h.tag, Ui.weight(1, 0, c));
+            top.addView(h.more, new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40)));
+            card.setPadding(card.getPaddingLeft(), Ui.dp(c, 6), Ui.dp(c, 6), card.getPaddingBottom());
+            h.text.setPadding(0, 0, Ui.dp(c, 10), 0);
+            card.addView(top);
+            card.addView(h.text, Ui.lp(c, 0));
             card.addView(h.src, Ui.lp(c, 8));
             card.setDuplicateParentStateEnabled(true);
             outer.addView(card);
@@ -69,6 +84,7 @@ final class QuoteAdapter extends BaseAdapter {
         h.tag.setText((favs.contains(q.key()) ? "♥  " : "") + q.header().toUpperCase(Locale.ROOT));
         h.text.setText(q.text);
         h.src.setText(q.source);
+        h.more.setOnClickListener(x -> { if (onMore != null) onMore.accept(q); });
         return v;
     }
 }

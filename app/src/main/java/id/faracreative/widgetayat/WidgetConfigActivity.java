@@ -18,7 +18,8 @@ public class WidgetConfigActivity extends Activity {
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return; }
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id));
         LinearLayout c = Ui.page(this, "Pengaturan widget ini");
-        c.addView(Ui.caption(this, "Hanya berlaku untuk widget ini. Pengaturan bawaan semua widget ada di aplikasi."));
+        c.addView(Ui.body(this, "Widget sudah siap. Ubah tampilannya di bawah bila mau, atau langsung ketuk Selesai."));
+        c.addView(Ui.caption(this, "Pengaturan ini hanya untuk widget ini."), Ui.lp(this, 4));
         if (Appearance.hasOwn(this, id)) {
             c.addView(Ui.button(this, "Kembalikan ke bawaan", 1, v -> {
                 Appearance.clear(this, id);
@@ -27,7 +28,7 @@ public class WidgetConfigActivity extends Activity {
             }), Ui.lp(this, 10));
         }
         c.addView(AppearanceUi.build(this, id, null), Ui.lp(this, 12));
-        c.addView(Ui.button(this, "Selesai", 0, v -> finish()), Ui.lp(this, 22));
+        Ui.bottomBar(this, c).addView(Ui.button(this, "Selesai", 0, v -> finish()), new LinearLayout.LayoutParams(-1, -2));
     }
 
     @Override
