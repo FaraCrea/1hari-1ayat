@@ -10,7 +10,7 @@ import android.content.res.Configuration;
  */
 public final class Appearance {
     public static final String[] FONT_NAMES = {"Sistem (sans)", "Serif sistem", "Lora", "Nunito Sans", "Literata"};
-    public static final String[] THEME_NAMES = {"Gelap", "Terang", "Zamrud", "Pasir", "Ikuti sistem"};
+    public static final String[] THEME_NAMES = {"Gelap", "Terang", "Zamrud", "Pasir", "Ikuti HP"};
     public static final String[] TAP_NAMES = {"Ganti kutipan", "Buka layar penuh", "Buka aplikasi (pengaturan)", "Tidak ada aksi"};
 
     public int theme = 0;
